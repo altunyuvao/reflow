@@ -1,0 +1,56 @@
+# Mobilya fabrikası: ReFlow'un temel senaryosu.
+# islemler: makinenin yapabildiği işlem ve hızı (1.0 normal, 1.25 yüzde 25 hızlı)
+# sure: normal hızdaki makinede dakika
+# oncelik: 1 normal, 2 önemli, 3 acil
+ad: Mobilya Fabrikası
+acilis: "08:00"
+
+makineler:
+  - {id: M1, ad: Kesim 1, islemler: {kesim: 1.25}}
+  - {id: M2, ad: Kesim 2, islemler: {kesim: 1.0}}
+  - {id: M3, ad: Delme 1, islemler: {delme: 1.25}}
+  - {id: M4, ad: Delme 2, islemler: {delme: 1.0}}
+  - {id: M5, ad: Paketleme, islemler: {paketleme: 1.0}}
+
+urunler:
+  - ad: Masa
+    adimlar:
+      - {islem: kesim, sure: 30}
+      - {islem: delme, sure: 20}
+      - {islem: paketleme, sure: 15}
+  - ad: Sandalye
+    adimlar:
+      - {islem: kesim, sure: 20}
+      - {islem: delme, sure: 25}
+      - {islem: paketleme, sure: 10}
+  - ad: Kitaplık
+    adimlar:
+      - {islem: kesim, sure: 40}
+      - {islem: delme, sure: 30}
+      - {islem: paketleme, sure: 15}
+  - ad: Raf   # delme gerektirmez
+    adimlar:
+      - {islem: kesim, sure: 15}
+      - {islem: paketleme, sure: 5}
+
+siparisler:
+  - {id: S01, urun: Masa, teslim: "09:45", oncelik: 3}
+  - {id: S02, urun: Raf, teslim: "09:30", oncelik: 1}
+  - {id: S03, urun: Sandalye, teslim: "10:00", oncelik: 2}
+  - {id: S04, urun: Kitaplık, teslim: "10:30", oncelik: 1}
+  - {id: S05, urun: Sandalye, teslim: "10:30", oncelik: 1}
+  - {id: S06, urun: Masa, teslim: "11:00", oncelik: 2}
+  - {id: S07, urun: Raf, teslim: "10:45", oncelik: 1}
+  - {id: S08, urun: Kitaplık, teslim: "11:30", oncelik: 3}
+  - {id: S09, urun: Sandalye, teslim: "11:30", oncelik: 1}
+  - {id: S10, urun: Masa, teslim: "12:00", oncelik: 1}
+  - {id: S11, urun: Raf, teslim: "11:45", oncelik: 2}
+  - {id: S12, urun: Sandalye, teslim: "12:15", oncelik: 1}
+  - {id: S13, urun: Kitaplık, teslim: "12:45", oncelik: 2}
+  - {id: S14, urun: Masa, teslim: "13:00", oncelik: 1}
+  - {id: S15, urun: Sandalye, teslim: "13:00", oncelik: 3}
+  - {id: S16, urun: Raf, teslim: "13:00", oncelik: 1}
+  - {id: S17, urun: Masa, teslim: "13:30", oncelik: 1}
+  - {id: S18, urun: Kitaplık, teslim: "14:00", oncelik: 2}
+  - {id: S19, urun: Sandalye, teslim: "14:00", oncelik: 1}
+  - {id: S20, urun: Masa, teslim: "14:15", oncelik: 1}
