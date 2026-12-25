@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from .modeller import Fabrika, Is
 from .simulasyon import Durum, Plan, Simulasyon, Sonuc, sira_anahtari
 
-TAKAS_DENEMESI = 1000
+TAKAS_DENEMESI = 500
 FARK = 1e-6  # kayan nokta hatalarını gerçek fark saymamak için
 ILK_SICAKLIK, SON_SICAKLIK = 0.05, 0.002  # başlangıçtaki gecikmenin oranı olarak
 
@@ -89,7 +89,8 @@ def takas_et(
     baslangic = tahmin.agirlikli_gecikme
     adimlar = list(secenekler)
     deneme = 0
-    while deneme < en_cok and en_iyi.agirlikli_gecikme > FARK:
+    alt_sinir = _alt_sinir(fabrika, durum, set(makineler))
+    while deneme < en_cok and en_iyi.agirlikli_gecikme > alt_sinir + FARK:
         deneme += 1
         yeni_sira, yeni_makineler = sira, makineler
         geciken = [s for s in sira if son.gecikme(siparisler[s]) > FARK]
@@ -137,3 +138,22 @@ def takas_et(
         {a: m for a, m in makineler.items() if a not in bekleyen},
     )
     return TakasSonucu(deneme, tuple(takaslar), yeni_plan, en_iyi)
+
+
+def _alt_sinir(fabrika: Fabrika, durum: Durum, kalan: set[tuple[str, int]]) -> float:
+    """Hiç sıra beklenmese bile oluşacak gecikme. Buna ulaşan plan daha iyileştirilemez."""
+    bitisler: dict[str, float] = {}
+    for is_, bitis in [
+        *((k.is_, k.bitis) for k in durum.kayitlar),
+        *((m.aktif, m.mesgul_bitis) for m in durum.makineler.values() if m.aktif),
+    ]:
+        bitisler[is_.siparis.id] = max(bitis, bitisler.get(is_.siparis.id, 0.0))
+    toplam = 0.0
+    for s in fabrika.siparisler:
+        isler = [Is(s, no) for no in range(len(s.urun.adimlar)) if (s.id, no) in kalan]
+        en_kisa = sum(
+            min(i.sure(m) for m in fabrika.uygun_makineler(i.adim.islem)) for i in isler
+        )
+        bitis = max(bitisler.get(s.id, 0.0), durum.zaman if isler else 0.0) + en_kisa
+        toplam += max(0.0, bitis - s.teslim) * s.oncelik
+    return toplam

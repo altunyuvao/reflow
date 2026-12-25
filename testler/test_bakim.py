@@ -5,7 +5,7 @@ import pytest
 from denetim import kurallari_denetle
 
 from reflow.ajanlar import Koordinator, Tur
-from reflow.arizalar import gercek_omurler, rastgele_sabah
+from reflow.arizalar import DUNYALAR, gercek_omurler, gunun_arizalari, rastgele_sabah
 from reflow.simulasyon import Simulasyon
 from reflow.tahmin import modeli_degerlendir, varsayilan_tahmin
 from reflow.yukleyici import fabrika_olustur, fabrika_yukle
@@ -95,3 +95,16 @@ def test_asinma_ve_bakimla_kurallar_bozulmaz(yol):
         kurallari_denetle(
             Simulasyon(f, yonetici=koordinator, omurler=gercek_omurler(f, tohum)).calistir()
         )
+
+
+@pytest.mark.parametrize("dunya", DUNYALAR)
+def test_bakim_ajani_tanimadigi_arizalarda_da_kurallara_uyar(dunya):
+    f = rastgele_sabah(fabrika_yukle(next(y for y in FABRIKALAR if y.stem == "mobilya")), 1)
+    omurler, arizalar = gunun_arizalari(f, 1, dunya)
+    assert (omurler, arizalar) == gunun_arizalari(f, 1, dunya)  # tekrarlanabilir
+    assert all(omurler[m.id] >= m.asinma for m in f.makineler if m.id in omurler)
+    koordinator = Koordinator(f, risk=varsayilan_tahmin())
+    sonuc = Simulasyon(f, arizalar=arizalar, omurler=omurler, yonetici=koordinator).calistir()
+    kurallari_denetle(sonuc)
+    # Rastgele arızaları bakım önleyemez, hepsi yine olur.
+    assert sum(not d.bakim for d in sonuc.duruslar) >= len(arizalar)

@@ -59,6 +59,38 @@ def gercek_omurler(fabrika: Fabrika, tohum: int) -> dict[str, float]:
     return omurler
 
 
+# Bakım ajanı, eğitildiği kurallara uymayan arızalarla da sınanır.
+DUNYALAR = {
+    "bilinen": "Modelin öğrendiği kurallar",
+    "kaymis": "Ömürler tahminden çok farklı",
+    "rastgele": "Aşınmayla ilgisiz arızalar",
+}
+KAYMA = 0.6  # kalan ömür exp(N(0, 0.6)) ile çarpılır: çoğu gün 0,5 ile 2 kat arası
+
+
+def gunun_arizalari(
+    fabrika: Fabrika, tohum: int, dunya: str = "bilinen"
+) -> tuple[dict[str, float], tuple[Ariza, ...]]:
+    """(aşınma ömürleri, belirli andaki arızalar). Ajanlar ikisini de görmez."""
+    omurler = gercek_omurler(fabrika, tohum)
+    if dunya == "bilinen":
+        return omurler, ()
+    rastgele = random.Random(f"{dunya}-{tohum}")
+    if dunya == "kaymis":
+        return {
+            m.id: m.asinma + (omurler[m.id] - m.asinma) * math.exp(rastgele.gauss(0, KAYMA))
+            for m in fabrika.makineler
+            if m.id in omurler
+        }, ()
+    # Bakım bu arızaları önleyemez: aynı sıklıkta ama tamamen rastgele anlarda olurlar.
+    arizalar = [
+        Ariza(m.id, rastgele.expovariate(1 / max(1.0, omurler[m.id] - m.asinma)), m.tamir_suresi)
+        for m in fabrika.makineler
+        if m.id in omurler
+    ]
+    return {}, tuple(arizalar)
+
+
 def rastgele_sabah(fabrika: Fabrika, tohum: int) -> Fabrika:
     """Aynı fabrikanın farklı bir günü: makineler farklı aşınma ve torkla açılır.
 

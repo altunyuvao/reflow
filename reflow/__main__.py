@@ -14,7 +14,7 @@ import argparse
 import sys
 
 from .ajanlar import Mesaj, Oneri
-from .arizalar import Ariza
+from .arizalar import DUNYALAR, Ariza
 from .karsilastirma import GunOzeti, Karsilastirma, bakim_deneyi, deney, karsilastir
 from .modeller import Fabrika
 from .simulasyon import Simulasyon, Sonuc
@@ -87,7 +87,7 @@ def bakim_raporu(gunler: list[tuple[GunOzeti, GunOzeti]]) -> str:
         return [sum(getattr(g[i], alan) for g in gunler) / len(gunler) for i in (0, 1)]
 
     satirlar = [
-        f"{len(gunler)} rastgele gün, makineler aşınınca bozuluyor",
+        f"{len(gunler)} rastgele gün",
         f"{'Gün başına ortalama':<22}{'Bakım ajanı yok':>17}{'Bakım ajanı var':>17}",
     ]
     for ad, alan, bicim in (
@@ -186,7 +186,10 @@ def main() -> int:
         if secenekler.deney:
             metin = deney_raporu(deney(fabrika, secenekler.deney))
         elif secenekler.bakim_deneyi:
-            metin = bakim_raporu(bakim_deneyi(fabrika, secenekler.bakim_deneyi))
+            metin = "\n\n".join(
+                f"{aciklama}\n{bakim_raporu(bakim_deneyi(fabrika, secenekler.bakim_deneyi, dunya))}"
+                for dunya, aciklama in DUNYALAR.items()
+            )
         elif secenekler.optimum:
             from .optimum import optimum_deneyi  # OR-Tools yalnızca burada gerekir
 

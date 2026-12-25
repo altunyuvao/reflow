@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from .ajanlar import Koordinator, Mesaj, Onay
-from .arizalar import Ariza, gercek_omurler, rastgele_arizalar, rastgele_sabah
+from .arizalar import Ariza, gunun_arizalari, rastgele_arizalar, rastgele_sabah
 from .modeller import Fabrika
 from .planlama import sabit_plan
 from .simulasyon import Simulasyon, Sonuc
@@ -65,23 +65,31 @@ class GunOzeti:
     bakim: int
 
 
-def bakim_deneyi(fabrika: Fabrika, adet: int) -> list[tuple[GunOzeti, GunOzeti]]:
-    """Aşınmadan bozulan makinelerle, bakım ajanı olmadan ve onunla geçen günler."""
-    return _paralel(partial(_bakim_senaryosu, fabrika, varsayilan_tahmin()), adet)
+def bakim_deneyi(
+    fabrika: Fabrika, adet: int, dunya: str = "bilinen"
+) -> list[tuple[GunOzeti, GunOzeti]]:
+    """Bakım ajanı olmadan ve onunla geçen günler; `dunya` için bkz. arizalar.DUNYALAR."""
+    return _paralel(partial(_bakim_senaryosu, fabrika, varsayilan_tahmin(), dunya), adet)
 
 
 def _bakim_senaryosu(
-    fabrika: Fabrika, tahmin: RiskTahmini, tohum: int
+    fabrika: Fabrika, tahmin: RiskTahmini, dunya: str, tohum: int
 ) -> tuple[GunOzeti, GunOzeti]:
     fabrika = rastgele_sabah(fabrika, tohum)
-    omurler = gercek_omurler(fabrika, tohum)
+    omurler, arizalar = gunun_arizalari(fabrika, tohum, dunya)
     return tuple(
-        _ozetle(Simulasyon(fabrika, yonetici=Koordinator(fabrika, risk=r), omurler=omurler))
+        _ozetle(
+            Simulasyon(
+                fabrika, arizalar=arizalar, yonetici=Koordinator(fabrika, risk=r), omurler=omurler
+            )
+        )
         for r in (None, tahmin)
     )
 
 
 def _ozetle(simulasyon: Simulasyon) -> GunOzeti:
     sonuc = simulasyon.calistir()
-    bakim = sum(d.bakim for d in sonuc.duruslar)
-    return GunOzeti(sonuc.agirlikli_gecikme, len(sonuc.duruslar) - bakim, bakim)
+    # Son iş bittikten sonraki arızalar güne dahil değildir.
+    duruslar = [d for d in sonuc.duruslar if d.baslangic < sonuc.toplam_sure]
+    bakim = sum(d.bakim for d in duruslar)
+    return GunOzeti(sonuc.agirlikli_gecikme, len(duruslar) - bakim, bakim)
