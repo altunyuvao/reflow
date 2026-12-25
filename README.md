@@ -55,10 +55,10 @@ Python 3.10 veya üstü gerekir. PowerShell'de:
 ```powershell
 python -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
-.venv\Scripts\python -m streamlit run ekran/uygulama.py
+.venv\Scripts\python -m ekran
 ```
 
-Ekranda **Başlat**'a basın, bir makineyi **Boz** ve ajanların önerisini onaylayın veya reddedin.
+Ekran tarayıcıda açılır. Günü başlatın, sahada bir makineye tıklayıp bozun ve ajanların planına karar verin.
 
 Komut satırından:
 
@@ -108,7 +108,7 @@ Kararlar kural, simülasyon ve makine öğrenmesiyle verilir; dil modeli kullan�
 | `reflow/arizalar.py` | Elle verilen, rastgele ve aşınmaya bağlı arızalar |
 | `reflow/karsilastirma.py`, `optimum.py` | Deneyler ve OR-Tools karşılaştırması |
 | `reflow/oturum.py` | Ekranda izlenen gün: saat, arızalar ve kullanıcı kararları |
-| `ekran/uygulama.py` | Streamlit ekranı; yalnızca gösterir, karar vermez |
+| `ekran/sunucu.py`, `ekran/sayfa/` | Canlı fabrika ekranı (FastAPI, HTML, JavaScript); yalnızca gösterir, karar vermez |
 | `testler/` | Otomatik testler |
 
 ## Veri

@@ -10,24 +10,24 @@ makineler:
   - {id: T3, ad: Dikim 1, islemler: {dikim: 1.0}, hazirlik: {dikim: 8}, omur: 2500, asinma: 600}
   - {id: T4, ad: Dikim 2, islemler: {dikim: 1.0}, hazirlik: {dikim: 8}, omur: 2500, asinma: 200}
   - {id: T5, ad: Dikim 3, islemler: {dikim: 1.25}, hazirlik: {dikim: 8}, sensor: {tip: L, hava: 300, proses: 310, devir: 1450, tork: 52}, asinma: 100}
-  - {id: T6, ad: Ütü, islemler: {utu: 1.0}, hazirlik: {utu: 3}, omur: 4000, asinma: 300}
+  - {id: T6, ad: Ütü, islemler: {ütü: 1.0}, hazirlik: {ütü: 3}, omur: 4000, asinma: 300}
 
 urunler:
   - ad: Tişört
     adimlar:
       - {islem: kesim, sure: 15}
       - {islem: dikim, sure: 25}
-      - {islem: utu, sure: 6}
+      - {islem: ütü, sure: 6}
   - ad: Gömlek
     adimlar:
       - {islem: kesim, sure: 20}
       - {islem: dikim, sure: 40}
-      - {islem: utu, sure: 12}
+      - {islem: ütü, sure: 12}
   - ad: Pantolon
     adimlar:
       - {islem: kesim, sure: 20}
       - {islem: dikim, sure: 35}
-      - {islem: utu, sure: 10}
+      - {islem: ütü, sure: 10}
 
 siparisler:
   - {id: S01, urun: Tişört, teslim: "09:05", oncelik: 1}

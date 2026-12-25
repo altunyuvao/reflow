@@ -79,6 +79,12 @@ class Oturum:
         """Saatin kullanıcıya sormadan gelebileceği en ileri an."""
         return self._oneri.zaman if self._oneri else self._ongoruler[-1][1].toplam_sure
 
+    @property
+    def sonraki_durak(self) -> float:
+        """Ekranın kendi başına ilerleyebileceği son an; orada yeni bir olay var."""
+        olaylar = [an for an, _ in self._ongoruler if an > self.zaman + AN]
+        return min([*olaylar, self._son_an])
+
     def ilerle(self, dakika: float) -> None:
         """Saati ilerletir. Onay beklerken durur, gün bitince ilerlemez."""
         self.zaman = max(self.zaman, min(self.zaman + dakika, self._son_an))
@@ -113,7 +119,7 @@ class Oturum:
         if not isler:
             return MakineGorunumu(MakineHali.BOS)
         k = min(isler, key=lambda k: k.baslangic)
-        risk = self._risk(makine, k)
+        risk = self.risk(k)
         if k.baslangic <= self.zaman:
             return MakineGorunumu(MakineHali.CALISIYOR, k.is_, k.bitis, risk)
         return MakineGorunumu(MakineHali.BOS, risk=risk)
@@ -128,7 +134,9 @@ class Oturum:
         )
         return sabit.calistir().agirlikli_gecikme
 
-    def _risk(self, makine: Makine, is_kaydi: Kayit) -> float:
+    def risk(self, is_kaydi: Kayit) -> float:
+        """Makinenin bu işi yaparken bozulma olasılığı."""
+        makine = is_kaydi.makine
         duruslar = [
             d.bitis for d in self.sonuc.duruslar
             if d.makine_id == makine.id and d.baslangic <= is_kaydi.baslangic

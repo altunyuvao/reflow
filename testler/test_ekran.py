@@ -1,44 +1,61 @@
-from pathlib import Path
+"""Ekranın sunucusu: tarayıcının yaptığı istekler gün sonuna kadar çalışmalı."""
 
 import pytest
+from fastapi.testclient import TestClient
 
-pytest.importorskip("streamlit")
-from streamlit.testing.v1 import AppTest
+from ekran.sunucu import FABRIKALAR, uygulama
 
-UYGULAMA = Path(__file__).parent.parent / "ekran" / "uygulama.py"
-
-
-def test_makine_bozulur_reddedilir_ve_onaylanir():
-    ekran = AppTest.from_file(str(UYGULAMA), default_timeout=30).run()
-    assert not ekran.exception
-    assert ekran.metric[0].value == "08:00"
-
-    ekran.session_state.oturum.ilerle(60)
-    ekran.button(key="boz_M1").click().run()
-    assert ekran.session_state.oturum.bekleyen
-    assert ekran.button(key="boz_M2").disabled
-
-    ekran.button(key="reddet").click().run()
-    assert ekran.session_state.oturum.bekleyen
-    ekran.button(key="onayla").click().run()
-    assert not ekran.exception
-    assert ekran.session_state.oturum.bekleyen is None
-    assert not ekran.button(key="boz_M2").disabled
-
-    ekran.button(key="bastan").click().run()
-    assert ekran.metric[0].value == "08:00"
-    assert not ekran.session_state.oturum.arizalar
+GUN = {"oturum": "test-oturumu"}
 
 
-@pytest.mark.parametrize("dosya", ["gida.yaml", "otomobil.yaml", "tekstil.yaml"])
-def test_her_fabrikada_gun_sonuna_kadar_oynar(dosya):
-    ekran = AppTest.from_file(str(UYGULAMA), default_timeout=30).run()
-    ekran.selectbox(key="fabrika").select(dosya).run()
-    oturum = ekran.session_state.oturum
-    while not oturum.bitti:
-        oturum.ilerle(60)
-        ekran.run()
-        assert not ekran.exception
-        if oturum.bekleyen:
-            ekran.button(key="onayla").click().run()
-    assert ekran.run().success
+@pytest.fixture
+def istemci():
+    return TestClient(uygulama)
+
+
+def baslat(istemci, fabrika):
+    cevap = istemci.post("/api/gun", json={**GUN, "fabrika": fabrika})
+    assert cevap.status_code == 200
+    return cevap.json()
+
+
+def gonder(istemci, yol, **govde):
+    cevap = istemci.post(f"/api/{yol}", json={**GUN, **govde})
+    assert cevap.status_code == 200, cevap.text
+    return cevap.json()
+
+
+def test_sayfa_acilir(istemci):
+    assert "ReFlow" in istemci.get("/").text
+    assert istemci.get("/ekran.js").status_code == 200
+    assert {f["id"] for f in istemci.get("/api/fabrikalar").json()} == set(FABRIKALAR)
+
+
+@pytest.mark.parametrize("onay", [True, False])
+@pytest.mark.parametrize("fabrika", FABRIKALAR)
+def test_gun_sonuna_kadar_oynar(istemci, fabrika, onay):
+    gun = baslat(istemci, fabrika)
+    makine = gun["fabrika"]["makineler"][0]["id"]
+    durum = gonder(istemci, "boz", makine=makine, sure=60, zaman=20)
+    for _ in range(200):
+        if durum["oneri"]:
+            oneri = durum["oneri"]
+            assert oneri["gecikecek"] and oneri["sure"] > 0
+            puanlar = {s["ad"]: s["puan"] for s in oneri["secenekler"]}
+            assert puanlar[oneri["baslik"]] == pytest.approx(durum["puan"])
+            durum = gonder(istemci, "karar", onay=onay)
+        elif durum["bitti"]:
+            break
+        else:
+            assert durum["durak"] > durum["zaman"]
+            durum = gonder(istemci, "ilerle", zaman=durum["durak"])
+    assert durum["bitti"]
+    assert durum["tepkisiz"] is not None
+    assert any(d["makine"] == makine and not d["bakim"] for d in durum["duruslar"])
+
+
+def test_hatali_istekler_aciklanir(istemci):
+    baslat(istemci, "mobilya")
+    assert istemci.post("/api/gun", json={**GUN, "fabrika": "yok"}).status_code == 404
+    assert istemci.post("/api/karar", json={**GUN, "onay": True}).status_code == 409
+    assert istemci.post("/api/ilerle", json={"oturum": "bilinmeyen", "zaman": 1}).status_code == 404

@@ -6,9 +6,9 @@ acilis: "07:00"
 makineler:
   - {id: P1, ad: Pres 1, islemler: {pres: 1.25}, sensor: {tip: H, hava: 300, proses: 310, devir: 1450, tork: 56}, asinma: 120}
   - {id: P2, ad: Pres 2, islemler: {pres: 1.0}, omur: 3000, asinma: 400}
-  - {id: C1, ad: CNC 1, islemler: {isleme: 1.25, delik: 1.25}, sensor: {tip: L, hava: 300, proses: 310, devir: 1450, tork: 50}, asinma: 90}
-  - {id: C2, ad: CNC 2, islemler: {isleme: 1.0, delik: 1.0}, sensor: {tip: L, hava: 300, proses: 310, devir: 1450, tork: 56}, asinma: 60}
-  - {id: C3, ad: CNC 3, islemler: {isleme: 1.0}, omur: 2500, asinma: 500}
+  - {id: C1, ad: CNC 1, islemler: {işleme: 1.25, delik: 1.25}, sensor: {tip: L, hava: 300, proses: 310, devir: 1450, tork: 50}, asinma: 90}
+  - {id: C2, ad: CNC 2, islemler: {işleme: 1.0, delik: 1.0}, sensor: {tip: L, hava: 300, proses: 310, devir: 1450, tork: 56}, asinma: 60}
+  - {id: C3, ad: CNC 3, islemler: {işleme: 1.0}, omur: 2500, asinma: 500}
   - {id: D1, ad: Matkap, islemler: {delik: 1.0}, sensor: {tip: M, hava: 300, proses: 310, devir: 1450, tork: 52}, asinma: 100}
   - {id: K1, ad: Kaynak 1, islemler: {kaynak: 1.0}, omur: 2500, asinma: 300}
   - {id: K2, ad: Kaynak 2, islemler: {kaynak: 1.0}, omur: 2500, asinma: 800}
@@ -18,7 +18,7 @@ makineler:
 urunler:
   - ad: Fren diski
     adimlar:
-      - {islem: isleme, sure: 25}
+      - {islem: işleme, sure: 25}
       - {islem: delik, sure: 15}
       - {islem: boya, sure: 10}
   - ad: Şasi braketi
@@ -30,7 +30,7 @@ urunler:
   - ad: Egzoz flanşı
     adimlar:
       - {islem: pres, sure: 10}
-      - {islem: isleme, sure: 20}
+      - {islem: işleme, sure: 20}
       - {islem: kaynak, sure: 15}
   - ad: Kapı menteşesi
     adimlar:

@@ -78,6 +78,8 @@ class Oneri:
     plan: Plan
     tahmin: Sonuc
     gecikme_artisi: dict[Siparis, float]  # arızasız ve bakımsız güne göre, dakika
+    secenekler: tuple[tuple[str, float], ...]  # (ad, ağırlıklı gecikme), iyiden kötüye
+    risk: float | None = None  # bakım önerisinde: bakım yapılmazsa bozulma olasılığı
 
 
 Onay = Callable[[Oneri], bool]
@@ -215,6 +217,8 @@ class Koordinator:
             devam,
             ("bakim", makine.id, round(once.zaman, 6)),
             f"{makine.id} için {makine.bakim_suresi:.0f} dk bakım, arıza riski %{risk * 100:.0f}",
+            (("Bakımsız devam", beklenen),),
+            risk,
         )
         if karar is None:
             self._bakim.susturulan.add(makine.id)
@@ -319,8 +323,11 @@ class Koordinator:
         olaysiz: Sonuc,
         kimlik: tuple,
         neden: str,
+        diger: tuple[tuple[str, float], ...] = (),
+        risk: float | None = None,
     ) -> tuple[Plan, Sonuc] | None:
         """Önerileri iyiden kötüye sunar; hepsi reddedilirse None döner."""
+        secenekler = (*((b, t.agirlikli_gecikme) for b, _, t in adaylar), *diger)
         for baslik, plan, tahmin in adaylar:
             artis = {
                 s: tahmin.gecikme(s) - olaysiz.gecikme(s)
@@ -338,7 +345,10 @@ class Koordinator:
                 "Koordinatör", "Kullanıcı", Tur.PLAN_ONERISI,
                 f"{ozet}. {len(artis)} sipariş daha geç bitecek, onay gerekiyor",
             )
-            oneri = Oneri((*kimlik, baslik), self._zaman, neden, baslik, plan, tahmin, artis)
+            oneri = Oneri(
+                (*kimlik, baslik), self._zaman, neden, baslik, plan, tahmin, artis, secenekler,
+                risk,
+            )
             if self._onay(oneri):
                 self._yaz("Kullanıcı", "Koordinatör", Tur.ONAY, baslik)
                 return plan, tahmin

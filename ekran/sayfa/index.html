@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReFlow: makine bozulunca fabrika nasıl toparlanır?</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2312343b'/><path d='M7 20h9l6-9h4' fill='none' stroke='%23ffc21a' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<header class="ust">
+  <div class="marka">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 22h11l7-12h8" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1>ReFlow</h1>
+  </div>
+  <label class="fabrika-sec"><span>Fabrika</span><select id="fabrika"></select></label>
+  <div class="kumanda">
+    <output id="saat" aria-label="Fabrikada saat">08:00</output>
+    <button id="oynat" class="dugme ana" type="button">Başlat</button>
+    <div class="hiz" role="group" aria-label="Oynatma hızı">
+      <button type="button" data-hiz="2">Yavaş</button>
+      <button type="button" data-hiz="6" aria-pressed="true">Normal</button>
+      <button type="button" data-hiz="20">Hızlı</button>
+    </div>
+    <button id="bastan" class="dugme" type="button">Baştan al</button>
+  </div>
+</header>
+
+<main>
+  <section class="saha-kutu" aria-label="Fabrika sahası">
+    <div class="saha-ust">
+      <p id="skor"></p>
+      <ul id="urunler" class="urunler"></ul>
+    </div>
+    <div class="saha-kaydir"><div id="saha" class="saha"></div></div>
+    <ul class="lambalar">
+      <li><i class="isik yesil"></i>Çalışıyor</li>
+      <li><i class="isik sari"></i>Bakımda veya riskli</li>
+      <li><i class="isik kirmizi"></i>Bozuk</li>
+      <li><i class="isik"></i>İş bekliyor</li>
+    </ul>
+  </section>
+
+  <aside class="yan">
+    <section id="panel" class="panel" aria-live="polite"></section>
+    <section class="sohbet">
+      <h2>Ajanlar ne konuştu?</h2>
+      <ol id="mesajlar"></ol>
+      <button id="ayrinti" class="baglanti" type="button" hidden></button>
+    </section>
+  </aside>
+
+  <section class="alt">
+    <div class="sekmeler" role="tablist">
+      <button role="tab" id="s-siparis" aria-controls="siparisler" aria-selected="true" type="button">Siparişler</button>
+      <button role="tab" id="s-takvim" aria-controls="takvim" aria-selected="false" type="button">Gün planı</button>
+    </div>
+    <div id="siparisler" role="tabpanel" aria-labelledby="s-siparis" class="siparisler"></div>
+    <div id="takvim" role="tabpanel" aria-labelledby="s-takvim" class="takvim" hidden></div>
+  </section>
+</main>
+
+<dialog id="boz">
+  <form method="dialog">
+    <h2 id="boz-ad"></h2>
+    <p id="boz-durum"></p>
+    <fieldset>
+      <legend>Tamiri ne kadar sürsün?</legend>
+      <label><input type="radio" name="sure" value="30"><span>30 dk</span></label>
+      <label><input type="radio" name="sure" value="60" checked><span>1 saat</span></label>
+      <label><input type="radio" name="sure" value="120"><span>2 saat</span></label>
+    </fieldset>
+    <menu>
+      <button class="dugme" value="vazgec">Vazgeç</button>
+      <button class="dugme tehlike" value="boz" id="boz-tamam">Makineyi boz</button>
+    </menu>
+  </form>
+</dialog>
+<p id="uyari" class="uyari" role="alert" hidden></p>
+<script type="module" src="ekran.js"></script>
+</body>
+</html>

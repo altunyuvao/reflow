@@ -5,29 +5,29 @@ ad: Gıda Fabrikası
 acilis: "06:00"
 
 makineler:
-  - {id: G1, ad: Karıştırıcı 1, islemler: {karistirma: 1.0}, sensor: {tip: L, hava: 300, proses: 310, devir: 1450, tork: 54}, asinma: 110}
-  - {id: G2, ad: Karıştırıcı 2, islemler: {karistirma: 1.0}, omur: 3000, asinma: 300}
-  - {id: G3, ad: Fırın 1, islemler: {pisirme: 1.0}, omur: 2500, asinma: 700}
-  - {id: G4, ad: Fırın 2, islemler: {pisirme: 1.0}, omur: 2500, asinma: 100}
-  - {id: G5, ad: Fırın 3, islemler: {pisirme: 1.25}, omur: 3500, asinma: 200}
+  - {id: G1, ad: Karıştırıcı 1, islemler: {karıştırma: 1.0}, sensor: {tip: L, hava: 300, proses: 310, devir: 1450, tork: 54}, asinma: 110}
+  - {id: G2, ad: Karıştırıcı 2, islemler: {karıştırma: 1.0}, omur: 3000, asinma: 300}
+  - {id: G3, ad: Fırın 1, islemler: {pişirme: 1.0}, omur: 2500, asinma: 700}
+  - {id: G4, ad: Fırın 2, islemler: {pişirme: 1.0}, omur: 2500, asinma: 100}
+  - {id: G5, ad: Fırın 3, islemler: {pişirme: 1.25}, omur: 3500, asinma: 200}
   - {id: G6, ad: Paketleme 1, islemler: {paketleme: 1.0}, sensor: {tip: M, hava: 300, proses: 310, devir: 1450, tork: 50}, asinma: 80}
   - {id: G7, ad: Paketleme 2, islemler: {paketleme: 1.0}, omur: 4000, asinma: 300}
 
 urunler:
   - ad: Ekmek
     adimlar:
-      - {islem: karistirma, sure: 15}
-      - {islem: pisirme, sure: 35, en_cok_bekleme: 60}
+      - {islem: karıştırma, sure: 15}
+      - {islem: pişirme, sure: 35, en_cok_bekleme: 60}
       - {islem: paketleme, sure: 10, en_cok_bekleme: 90}
   - ad: Kek
     adimlar:
-      - {islem: karistirma, sure: 20}
-      - {islem: pisirme, sure: 40, en_cok_bekleme: 45}
+      - {islem: karıştırma, sure: 20}
+      - {islem: pişirme, sure: 40, en_cok_bekleme: 45}
       - {islem: paketleme, sure: 15, en_cok_bekleme: 90}
   - ad: Kurabiye
     adimlar:
-      - {islem: karistirma, sure: 20}
-      - {islem: pisirme, sure: 20, en_cok_bekleme: 75}
+      - {islem: karıştırma, sure: 20}
+      - {islem: pişirme, sure: 20, en_cok_bekleme: 75}
       - {islem: paketleme, sure: 15, en_cok_bekleme: 120}
 
 siparisler:
