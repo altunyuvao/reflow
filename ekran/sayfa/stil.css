@@ -155,6 +155,9 @@ fieldset span { display: block; text-align: center; padding: 11px 0; border: 1px
 fieldset input:checked + span { background: var(--murekkep); color: #fff; }
 fieldset input:focus-visible + span { outline: 3px solid #257de0; outline-offset: 2px; }
 dialog menu { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+.dusunuyor { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--murekkep); color: #fff; padding: 12px 18px; border-radius: 8px; z-index: 5; visibility: hidden; }
+.bekliyor .dusunuyor { visibility: visible; transition: visibility 0s .25s; }
+.bekliyor .eylem .dugme, .bekliyor .makine { opacity: .6; pointer-events: none; }
 .uyari { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--kirmizi-koyu); color: #fff; padding: 12px 18px; border-radius: 8px; z-index: 5; }
 
 @media (max-width: 1080px) {

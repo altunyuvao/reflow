@@ -30,6 +30,7 @@ const icindeMi = (x) => x.bas <= zaman + AN && zaman + AN < x.bit;
 
 async function sor(yol, govde) {
   mesgul = true;
+  document.body.classList.add("bekliyor");
   try {
     const cevap = await fetch(`api/${yol}`, {
       method: "POST",
@@ -50,6 +51,7 @@ async function sor(yol, govde) {
     return null;
   } finally {
     mesgul = false;
+    document.body.classList.remove("bekliyor");
   }
 }
 
@@ -120,6 +122,11 @@ function parcalar() {
     if (x.bit <= zaman + AN) continue;
     const anahtar = `${x.siparis}/${siparisler.get(x.siparis).kollar[x.adim]}`;
     if (!acik.has(anahtar) || x.bas < acik.get(anahtar).bas) acik.set(anahtar, x);
+  }
+  // Sürekli akışta aynı sipariş birden çok makinede olabilir: her birinde bir kutu görünür.
+  const cizilen = new Set(acik.values());
+  for (const x of durum.isler) {
+    if (icindeMi(x) && !cizilen.has(x)) acik.set(`${x.siparis}/akis${x.adim}`, x);
   }
   return acik;
 }
