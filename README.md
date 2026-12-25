@@ -6,12 +6,14 @@ ReFlow, bir makine bozulduğunda üretim planını yeniden kuran çok ajanlı bi
 
 > Bu bir simülasyondur. Gerçek makinelere bağlanmaz, örnek fabrikaların verileri kurgusaldır.
 
+![ReFlow ekranı: Kesim 1 makinesi bozulmuş, işleri yeniden planlanmış](docs/ekran.png)
+
 ## Durum
 
 - [x] **1. Sanal fabrika:** makineler siparişleri adım adım üretir
 - [x] **2. Arıza ve basit yeniden planlama:** bozulan makinenin işleri yeniden dağıtılır
 - [x] **3. Ajanlar:** teklif ve pazarlıkla karar (Contract Net Protocol)
-- [ ] **4. Canlı ekran**
+- [x] **4. Canlı ekran:** makineyi boz, öneriyi onayla veya reddet, sonucu izle
 - [ ] **5. Arıza tahmini**
 - [ ] **6. Ölçüm:** ajanlar, basit kural ve OR-Tools karşılaştırması
 - [ ] **7. Dört farklı fabrika ve demo**
@@ -23,11 +25,11 @@ Python 3.10 veya üstü gerekir. PowerShell'de:
 ```powershell
 python -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
-.venv\Scripts\python -m reflow fabrikalar/mobilya.yaml
+.venv\Scripts\python -m streamlit run ekran/uygulama.py
 .venv\Scripts\python -m pytest
 ```
 
-Makine bozmak ve rastgele arıza deneyi yapmak için:
+Aynı işlemler ekran olmadan, komut satırından da yapılabilir:
 
 ```powershell
 .venv\Scripts\python -m reflow fabrikalar/mobilya.yaml --ariza M1 09:00 60 --konusma
@@ -70,6 +72,8 @@ Ajanlar toplam gecikmeyi ilk plana göre %44, basit kurala göre %21 azalttı. B
 | `reflow/arizalar.py` | Elle verilen ve rastgele arızalar |
 | `reflow/ajanlar.py` | Makine ve sipariş ajanları, koordinatör, mesajlar |
 | `reflow/karsilastirma.py` | İlk plan, basit kural ve ajanları aynı arızalarda karşılaştırma |
+| `reflow/oturum.py` | Ekranda izlenen gün: saat, arızalar ve kullanıcı kararları |
+| `ekran/uygulama.py` | Streamlit ekranı; yalnızca gösterir, karar vermez |
 | `testler/` | Otomatik testler |
 
 **Ana başarı ölçüsü** ağırlıklı gecikmedir: her sipariş için `gecikme dakikası × öncelik` toplanır, düşük olan iyidir.
