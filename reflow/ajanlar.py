@@ -8,20 +8,22 @@ Akış, Contract Net Protocol'e dayanır:
    ne kadar gecikeceğini bildirir. Toplam gecikmesi en az olan teklif kazanır.
 4. Hâlâ geciken sipariş ajanları öne alınmak ister. İstek yalnızca toplam
    gecikmeyi azaltıyorsa kabul edilir.
-5. Hiçbir sipariş arıza öncesine göre daha çok gecikmiyorsa plan uygulanır,
+5. Takas turunda sipariş ajanları sıralarını ve makinelerini değiştirmeyi önerir;
+   bulunan en iyi plan saklanır (bkz. takas.py).
+6. Hiçbir sipariş arıza öncesine göre daha çok gecikmiyorsa plan uygulanır,
    gecikiyorsa kullanıcıya sorulur.
 
 Bakım ajanı varsa, riskli bir makine yeni işe başlamadan önce koordinatörü uyarır.
 Koordinatör "şimdi bakım yap" ile "devam et ve bozulmayı göze al" seçeneklerinin
 beklenen gecikmesini karşılaştırır; bakım daha iyiyse yukarıdaki akışla planlar.
 
-Her iş için tek teklif turu ve her sipariş için tek öne alma isteği vardır,
-bu yüzden pazarlık her zaman biter.
+Her iş için tek teklif turu, her sipariş için tek öne alma isteği ve sınırlı sayıda
+takas denemesi vardır, bu yüzden pazarlık her zaman biter.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
 from typing import TYPE_CHECKING
@@ -29,11 +31,11 @@ from typing import TYPE_CHECKING
 from .arizalar import Ariza
 from .modeller import Fabrika, Is, Makine, Siparis
 from .simulasyon import Durum, Durus, Plan, Simulasyon, Sonuc, art_arda_sure, sira_anahtari
+from .takas import FARK, TAKAS_DENEMESI, TakasSonucu, takas_et, yerlestir
 
 if TYPE_CHECKING:
     from .tahmin import RiskTahmini
 
-FARK = 1e-6  # kayan nokta hatalarını gerçek fark saymamak için
 RISK_ESIGI = 0.05  # bakım ajanı bundan düşük riskte ses çıkarmaz
 
 
@@ -44,6 +46,7 @@ class Tur(Enum):
     TEKLIF = "TEKLIF"
     GECIKME_ETKISI = "GECIKME_ETKISI"
     ONE_ALMA_ISTEGI = "ONE_ALMA_ISTEGI"
+    TAKAS = "TAKAS"
     KABUL = "KABUL"
     RET = "RET"
     PLAN_ONERISI = "PLAN_ONERISI"
@@ -109,8 +112,8 @@ class SiparisAjani:
     def gecikme(self, tahmin: Sonuc) -> float:
         return tahmin.gecikme(self.siparis)
 
-    def one_alinmak_ister_mi(self, tahmin: Sonuc, one_alinan: frozenset[str]) -> bool:
-        return self.siparis.id not in one_alinan and self.gecikme(tahmin) > FARK
+    def one_alinmak_ister_mi(self, tahmin: Sonuc) -> bool:
+        return self.gecikme(tahmin) > FARK
 
 
 class BakimAjani:
@@ -134,7 +137,10 @@ class Koordinator:
         fabrika: Fabrika,
         onay: Onay = lambda oneri: True,
         risk: RiskTahmini | None = None,
+        takas: int = TAKAS_DENEMESI,
+        bellek: dict[tuple, TakasSonucu] | None = None,
     ):
+        """`bellek` verilirse aynı günü yeniden oynatırken takaslar baştan aranmaz."""
         self.fabrika = fabrika
         self.mesajlar: list[Mesaj] = []
         self.ongoruler: list[tuple[float, Sonuc]] = []  # her karardan sonra beklenen gün
@@ -143,6 +149,8 @@ class Koordinator:
         self._onay = onay
         self._makineler = {m.id: MakineAjani(m) for m in fabrika.makineler}
         self._siparisler = {s.id: SiparisAjani(s) for s in fabrika.siparisler}
+        self._takas = takas
+        self._bellek = {} if bellek is None else bellek
         self._zaman = 0.0
 
     def arizayi_yonet(
@@ -229,22 +237,53 @@ class Koordinator:
         self, sonra: Durum, etkilenen: tuple[Is, ...], makine_id: str, bekleme_adi: str
     ) -> list[tuple[str, Plan, Sonuc]]:
         """Aday planlar, ağırlıklı gecikmesi en az olandan başlayarak."""
+        # Duran makineye önceden verilmiş sözler geçersizdir.
+        sonra = replace(sonra, rotalar={k: m for k, m in sonra.rotalar.items() if m != makine_id})
         atamalar, tahmin = self._makineleri_sec(sonra, etkilenen)
-        teklif_plani = Plan(atamalar, sonra.one_alinan)
+        teklif_plani = Plan(atamalar, sonra.one_alinan, sonra.rotalar)
         adaylar = [("Teklifler", teklif_plani, tahmin)]
 
         one_alinan, one_tahmin = self._siralamayi_pazarlik_et(sonra, atamalar, tahmin)
         if one_alinan != sonra.one_alinan:
-            adaylar.append(("Teklifler ve öne alma", Plan(atamalar, one_alinan), one_tahmin))
+            adaylar.append(("Teklifler ve öne alma", Plan(atamalar, one_alinan, sonra.rotalar), one_tahmin))
 
         bekle = self._bekleme_plani(sonra, etkilenen, makine_id)
         if bekle != teklif_plani:
             adaylar.append((bekleme_adi, bekle, self._dene(sonra, bekle)))
-        return sorted(adaylar, key=lambda a: a[2].agirlikli_gecikme)
+        adaylar.sort(key=lambda a: a[2].agirlikli_gecikme)
+
+        _, plan, tahmin = adaylar[0]
+        bulunan = self._takas_turu(sonra, plan, tahmin)
+        if bulunan:
+            adaylar.insert(0, ("Takas", *bulunan))
+        return adaylar
+
+    def _takas_turu(self, sonra: Durum, plan: Plan, tahmin: Sonuc) -> tuple[Plan, Sonuc] | None:
+        if not self._takas or tahmin.agirlikli_gecikme <= FARK:
+            return None
+        anahtar = _anahtar(sonra, plan)
+        if anahtar not in self._bellek:
+            self._bellek[anahtar] = takas_et(self.fabrika, sonra, plan, tahmin, self._takas)
+        bulunan = self._bellek[anahtar]
+        for kimlik, oneri, kazanc in bulunan.takaslar:
+            self._yaz(
+                kimlik, "Koordinatör", Tur.TAKAS, f"{oneri}. Toplam gecikme {kazanc:.0f} azalıyor"
+            )
+        self._yaz(
+            "Koordinatör", "Sipariş ajanları", Tur.KABUL if bulunan.plan else Tur.RET,
+            f"{bulunan.deneme} takas denendi, "
+            + (
+                f"gecikme {tahmin.agirlikli_gecikme:.0f} yerine "
+                f"{bulunan.tahmin.agirlikli_gecikme:.0f} oldu"
+                if bulunan.plan
+                else "daha iyisi bulunamadı"
+            ),
+        )
+        return (bulunan.plan, bulunan.tahmin) if bulunan.plan else None
 
     @staticmethod
     def _bekleme_plani(sonra: Durum, etkilenen: tuple[Is, ...], makine_id: str) -> Plan:
-        return Plan({i: makine_id for i in etkilenen}, sonra.one_alinan)
+        return Plan({i: makine_id for i in etkilenen}, sonra.one_alinan, sonra.rotalar)
 
     def _ata(self, plan: Plan, tahmin: Sonuc) -> Plan:
         self.ongoruler.append((self._zaman, tahmin))
@@ -261,7 +300,7 @@ class Koordinator:
         teklif, bütün fabrikaya etkisiyle değerlendirilir.
         """
         atamalar: dict[Is, str] = {}
-        tahmin = self._dene(sonra, Plan(atamalar, sonra.one_alinan), etkilenen)
+        tahmin = self._dene(sonra, Plan(atamalar, sonra.one_alinan, sonra.rotalar), etkilenen)
         for no, is_ in enumerate(etkilenen):
             kalanlar = etkilenen[no + 1 :]
             uygun = self.fabrika.uygun_makineler(is_.adim.islem)
@@ -269,7 +308,7 @@ class Koordinator:
                 "Koordinatör", ", ".join(m.id for m in uygun), Tur.IS_DUYURUSU,
                 f"{_is_adi(is_)} işini kim yapar?",
             )
-            guncel = _yerlestir(sonra, atamalar)
+            guncel = yerlestir(sonra, atamalar)
             sonuclar = []
             for makine in uygun:
                 teklif = self._makineler[makine.id].teklif_ver(is_, guncel)
@@ -277,9 +316,10 @@ class Koordinator:
                     makine.id, "Koordinatör", Tur.TEKLIF,
                     f"{_is_adi(is_)}: {self.fabrika.saat(teklif.bitis)} gibi bitiririm",
                 )
-                deneme = self._dene(
-                    sonra, Plan({**atamalar, is_: makine.id}, sonra.one_alinan), kalanlar
+                deneme_plani = Plan(
+                    {**atamalar, is_: makine.id}, sonra.one_alinan, sonra.rotalar
                 )
+                deneme = self._dene(sonra, deneme_plani, kalanlar)
                 gecikme = self._siparisler[is_.siparis.id].gecikme(deneme)
                 self._yaz(
                     is_.siparis.id, "Koordinatör", Tur.GECIKME_ETKISI,
@@ -294,24 +334,25 @@ class Koordinator:
 
     def _siralamayi_pazarlik_et(
         self, sonra: Durum, atamalar: dict[Is, str], tahmin: Sonuc
-    ) -> tuple[frozenset[str], Sonuc]:
+    ) -> tuple[Mapping[str, int], Sonuc]:
         one_alinan = sonra.one_alinan
         # Söz sırası ağırlıklı gecikmesi en büyük olan siparişte.
         for ajan in sorted(
             self._siparisler.values(),
             key=lambda a: (-a.gecikme(tahmin) * a.siparis.oncelik, a.siparis.id),
         ):
-            if not ajan.one_alinmak_ister_mi(tahmin, one_alinan):
+            if not ajan.one_alinmak_ister_mi(tahmin):
                 continue
             kimlik = ajan.siparis.id
             self._yaz(
                 kimlik, "Koordinatör", Tur.ONE_ALMA_ISTEGI,
                 f"{ajan.gecikme(tahmin):.0f} dk gecikiyorum, önceliğim {ajan.siparis.oncelik}",
             )
-            deneme = self._dene(sonra, Plan(atamalar, one_alinan | {kimlik}))
+            yeni_sira = {**one_alinan, kimlik: min(one_alinan.values(), default=0) - 1}
+            deneme = self._dene(sonra, Plan(atamalar, yeni_sira, sonra.rotalar))
             kazanc = tahmin.agirlikli_gecikme - deneme.agirlikli_gecikme
             if kazanc > FARK:
-                one_alinan, tahmin = one_alinan | {kimlik}, deneme
+                one_alinan, tahmin = yeni_sira, deneme
                 self._yaz("Koordinatör", kimlik, Tur.KABUL, f"Toplam gecikme {kazanc:.0f} azalıyor")
             else:
                 self._yaz("Koordinatör", kimlik, Tur.RET, "Toplam gecikmeyi azaltmıyor")
@@ -356,9 +397,11 @@ class Koordinator:
         return None
 
     def _dene(self, durum: Durum, plan: Plan, kalanlar: tuple[Is, ...] = ()) -> Sonuc:
-        yeni = _yerlestir(durum, plan.atamalar)
+        yeni = yerlestir(durum, plan.atamalar)
         isler = (*durum.dagitilacak, *kalanlar)
-        return self._ongor(replace(yeni, one_alinan=plan.one_alinan, dagitilacak=isler))
+        return self._ongor(
+            replace(yeni, one_alinan=plan.one_alinan, rotalar=plan.rotalar, dagitilacak=isler)
+        )
 
     def _ongor(self, durum: Durum) -> Sonuc:
         """Başka arıza olmazsa günün nasıl biteceğini hesaplar."""
@@ -374,13 +417,16 @@ class Koordinator:
         self.mesajlar.append(Mesaj(self._zaman, kimden, kime, tur, icerik))
 
 
-def _yerlestir(durum: Durum, atamalar) -> Durum:
-    """İşleri atandıkları makinelerin kuyruğuna ekler; asıl durumu değiştirmez."""
-    makineler = dict(durum.makineler)
-    for is_, kimlik in atamalar.items():
-        m = makineler[kimlik]
-        makineler[kimlik] = replace(m, kuyruk=(*m.kuyruk, is_))
-    return replace(durum, makineler=makineler)
+def _anahtar(durum: Durum, plan: Plan) -> tuple:
+    """Takas aramasının sonucunu belirleyen her şey; bitmiş işler kalanlardan bellidir."""
+    return (
+        durum.zaman,
+        tuple(durum.makineler.items()),
+        durum.dagitilacak,
+        tuple(plan.atamalar.items()),
+        tuple(plan.one_alinan.items()),
+        tuple(plan.rotalar.items()),
+    )
 
 
 def _is_adi(is_: Is) -> str:

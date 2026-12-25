@@ -48,6 +48,7 @@ class Oturum:
         self._omurler = gercek_omurler(fabrika, tohum)
         self._tahmin = varsayilan_tahmin()
         self._cevaplar: dict[tuple, bool] = {}
+        self._bellek: dict = {}  # bulunmuş takas planları
         self._hesapla()
 
     @property
@@ -158,7 +159,7 @@ class Oturum:
                 raise _OnayBekleniyor
             return self._cevaplar[oneri.kimlik]
 
-        koordinator = Koordinator(self.fabrika, onay, self._tahmin)
+        koordinator = Koordinator(self.fabrika, onay, self._tahmin, bellek=self._bellek)
         simulasyon = Simulasyon(
             self.fabrika, arizalar=self.arizalar, yonetici=koordinator, omurler=self._omurler
         )

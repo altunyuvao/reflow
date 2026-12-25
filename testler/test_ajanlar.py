@@ -3,8 +3,9 @@ from pathlib import Path
 
 import pytest
 
+from denetim import kurallari_denetle
 from reflow.ajanlar import Koordinator, Tur
-from reflow.arizalar import Ariza
+from reflow.arizalar import Ariza, rastgele_arizalar
 from reflow.simulasyon import Simulasyon
 from reflow.yukleyici import fabrika_olustur, fabrika_yukle
 
@@ -115,3 +116,21 @@ def test_tek_arizada_basit_kuraldan_kotu_olmaz_ve_tahmin_tutar(yol):
         assert ajan.agirlikli_gecikme <= kural.agirlikli_gecikme + 1e-6
         if oneriler:
             assert oneriler[-1].tahmin.agirlikli_gecikme == pytest.approx(ajan.agirlikli_gecikme)
+
+
+def test_takas_turu_plani_iyilestirir_ve_ongorusu_tutar():
+    fabrika = fabrika_yukle(next(y for y in FABRIKALAR if y.stem == "mobilya"))
+    toplam = {0: 0.0, 300: 0.0}
+    for tohum in range(4):
+        arizalar = rastgele_arizalar(fabrika, tohum, adet=1)
+        gecikme = {}
+        for takas in toplam:
+            koordinator = Koordinator(fabrika, takas=takas)
+            sonuc = Simulasyon(fabrika, arizalar=arizalar, yonetici=koordinator).calistir()
+            kurallari_denetle(sonuc)
+            ongoru = koordinator.ongoruler[-1][1].agirlikli_gecikme
+            assert ongoru == pytest.approx(sonuc.agirlikli_gecikme)
+            gecikme[takas] = sonuc.agirlikli_gecikme
+            toplam[takas] += gecikme[takas]
+        assert gecikme[300] <= gecikme[0] + 1e-6
+    assert toplam[300] < toplam[0]

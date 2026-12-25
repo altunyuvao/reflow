@@ -250,9 +250,9 @@ function kararCiz(p, o) {
   const ad = temiz(o.makineAdi);
   const maddeler = o.tasinan.map((t) => `<b>${t.adet} iş</b> ${temiz(t.makine)} makinesine geçer`);
   if (o.bekleyen) maddeler.push(`<b>${o.bekleyen} iş</b> ${ad} makinesinin ${bakim ? "bakımını" : "tamirini"} bekler`);
-  if (o.oneAlinan.length) maddeler.push(`<b>${o.oneAlinan.join(", ")}</b> öne alınır`);
+  if (o.yeniSira) maddeler.push("Siparişlerin sırası yeniden düzenlenir");
   const enCok = o.gecikecek[0];
-  const adlar = { "Teklifler": "İşleri paylaştır", "Teklifler ve öne alma": "İşleri paylaştır, bazılarını öne al", "Tamiri bekle": "Hiçbir şey yapma, tamiri bekle", "Bakımı bekle": "Bakımı bekle", "Bakımsız devam": "Bakım yapmadan devam et" };
+  const adlar = { "Takas": "Takaslarla en iyi plan", "Teklifler": "İşleri paylaştır", "Teklifler ve öne alma": "İşleri paylaştır, bazılarını öne al", "Tamiri bekle": "Hiçbir şey yapma, tamiri bekle", "Bakımı bekle": "Bakımı bekle", "Bakımsız devam": "Bakım yapmadan devam et" };
   const liste = o.secenekler.map((x) => ({ ad: adlar[x.ad] ?? x.ad, puan: x.puan, iyi: x.ad === o.baslik }));
   const yalnizBu = !bakim && o.secenekler.at(-1).ad === o.baslik;
   p.innerHTML = `<h2>${bakim ? `${ad} bozulmak üzere olabilir` : `${ad} bozuldu`}</h2>
@@ -297,7 +297,7 @@ function mesajlariCiz() {
     ? secilen.map((m) => {
         const [ad, simge, fon] = kim(m.kimden);
         let metin = m.metin.replace(/\b[A-Z]\d{1,2}\b/g, (k) => makineler.get(k)?.ad ?? k)
-          .replace("ağırlıklı gecikme", "gecikme puanı").replace("Teklifler ve öne alma", "Paylaştır ve öne al").replace("Teklifler", "İşleri paylaştır");
+          .replace("ağırlıklı gecikme", "gecikme puanı").replace("Takas:", "Takaslarla en iyi plan:").replace("Teklifler ve öne alma", "Paylaştır ve öne al").replace("Teklifler", "İşleri paylaştır");
         if (m.tur === "ONAY") metin = "Plan uygun, uygulayın.";
         if (m.tur === "RED") metin = "Bu planı istemiyorum.";
         return `<li><span class="yuz" style="--fon:${fon}"><svg viewBox="0 0 24 24">${SIMGELER[simge]}</svg></span>

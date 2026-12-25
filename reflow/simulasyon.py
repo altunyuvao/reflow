@@ -101,16 +101,18 @@ class Durum:
     yarim_kalanlar: tuple[Kayit, ...]
     duruslar: tuple[Durus, ...]
     bozulanlar: tuple[Is, ...]
-    one_alinan: frozenset[str]  # bütün kuyruklarda öne geçen siparişler
+    one_alinan: Mapping[str, int]  # sipariş -> sıradaki yeri; burada olmayanlar arkadan gelir
     dagitilacak: tuple[Is, ...] = ()  # henüz makinesi seçilmemiş işler
+    rotalar: Mapping[tuple[str, int], str] = field(default_factory=dict)  # bkz. Plan
 
 
 @dataclass(frozen=True)
 class Plan:
-    """Etkilenen işlerin yeni makineleri ve öne alınan siparişler."""
+    """Makinesi değişen işler, siparişlerin sırası ve sonraki adımların makineleri."""
 
     atamalar: Mapping[Is, str]
-    one_alinan: frozenset[str]
+    one_alinan: Mapping[str, int]
+    rotalar: Mapping[tuple[str, int], str] = field(default_factory=dict)  # (sipariş, adım no)
 
 
 class Yonetici(Protocol):
@@ -167,7 +169,8 @@ class Simulasyon:
         self._duruslar = list(durum.duruslar) if durum else []
         self._bozulanlar = list(durum.bozulanlar) if durum else []
         self._hazirlar: list[Is] = []  # bu dakikada biten işlerin sonraki adımları
-        self._one_alinan = durum.one_alinan if durum else frozenset()
+        self._one_alinan = durum.one_alinan if durum else {}
+        self._rotalar = durum.rotalar if durum else {}
         self._dagitilacak = (
             durum.dagitilacak if durum else tuple(Is(s, 0) for s in fabrika.siparisler)
         )
@@ -221,6 +224,7 @@ class Simulasyon:
             tuple(self._bozulanlar),
             self._one_alinan,
             tuple(self._hazirlar),
+            self._rotalar,
         )
 
     def yeni_is_bitisi(self, is_: Is, makine: Makine) -> float:
@@ -250,8 +254,11 @@ class Simulasyon:
 
     def _dagit(self, isler: Iterable[Is]) -> None:
         for is_ in sorted(isler, key=self._sira):
-            adaylar = self.fabrika.uygun_makineler(is_.adim.islem)
-            self._kuyruga_koy(is_, self._atama(self, is_, adaylar).id)
+            makine_id = self._rotalar.get((is_.siparis.id, is_.adim_no))
+            if makine_id is None:
+                adaylar = self.fabrika.uygun_makineler(is_.adim.islem)
+                makine_id = self._atama(self, is_, adaylar).id
+            self._kuyruga_koy(is_, makine_id)
 
     def _kuyruga_koy(self, is_: Is, makine_id: str) -> None:
         istasyon = self._istasyonlar[makine_id]
@@ -375,14 +382,17 @@ class Simulasyon:
 
     def _uygula(self, plan: Plan) -> None:
         self._one_alinan = plan.one_alinan
+        self._rotalar = plan.rotalar
+        for istasyon in self._istasyonlar.values():
+            istasyon.kuyruk = [i for i in istasyon.kuyruk if i not in plan.atamalar]
         for is_, makine_id in plan.atamalar.items():
             self._kuyruga_koy(is_, makine_id)
 
 
-def sira_anahtari(is_: Is, one_alinan: frozenset[str]) -> tuple:
-    """Öne alınanlar başta, sonra teslimi yakın olan, eşitlikte acil olan."""
+def sira_anahtari(is_: Is, one_alinan: Mapping[str, int]) -> tuple:
+    """Yeri belli olanlar başta, sonra teslimi yakın olan, eşitlikte acil olan."""
     s = is_.siparis
-    return (s.id not in one_alinan, s.teslim, -s.oncelik, s.id)
+    return (s.id not in one_alinan, one_alinan.get(s.id, 0), s.teslim, -s.oncelik, s.id)
 
 
 def art_arda_sure(makine: Makine, isler: Iterable[Is], son_urun: str | None) -> float:

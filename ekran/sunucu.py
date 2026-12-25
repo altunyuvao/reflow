@@ -19,7 +19,7 @@ from reflow.yukleyici import fabrika_yukle
 KOK = Path(__file__).parent
 FABRIKALAR = {y.stem: y for y in sorted((KOK.parent / "fabrikalar").glob("*.yaml"))}
 EN_COK_OTURUM = 50
-AYRINTI = {Tur.IS_DUYURUSU, Tur.TEKLIF, Tur.GECIKME_ETKISI, Tur.IS_ATANDI, Tur.ONE_ALMA_ISTEGI}
+AYRINTI = {Tur.IS_DUYURUSU, Tur.TEKLIF, Tur.GECIKME_ETKISI, Tur.IS_ATANDI, Tur.ONE_ALMA_ISTEGI, Tur.TAKAS}
 
 uygulama = FastAPI(title="ReFlow")
 _oturumlar: OrderedDict[str, Oturum] = OrderedDict()
@@ -197,7 +197,7 @@ def _oneri(f: Fabrika, oneri: Oneri) -> dict:
         "risk": oneri.risk,
         "tasinan": [{"makine": adlar[m], "adet": n} for m, n in dagilim.most_common()],
         "bekleyen": kalan,
-        "oneAlinan": sorted(oneri.plan.one_alinan),
+        "yeniSira": bool(oneri.plan.one_alinan),
         "gecikecek": [
             {"siparis": s.id, "urun": s.urun.ad, "oncelik": s.oncelik, "dakika": dk}
             for s, dk in sorted(oneri.gecikme_artisi.items(), key=lambda g: -g[1])
