@@ -10,7 +10,7 @@ ReFlow, bir makine bozulduğunda üretim planını yeniden kuran çok ajanlı bi
 
 - [x] **1. Sanal fabrika:** makineler siparişleri adım adım üretir
 - [x] **2. Arıza ve basit yeniden planlama:** bozulan makinenin işleri yeniden dağıtılır
-- [ ] **3. Ajanlar:** teklif ve pazarlıkla karar (Contract Net Protocol)
+- [x] **3. Ajanlar:** teklif ve pazarlıkla karar (Contract Net Protocol)
 - [ ] **4. Canlı ekran**
 - [ ] **5. Arıza tahmini**
 - [ ] **6. Ölçüm:** ajanlar, basit kural ve OR-Tools karşılaştırması
@@ -30,21 +30,33 @@ python -m venv .venv
 Makine bozmak ve rastgele arıza deneyi yapmak için:
 
 ```powershell
-.venv\Scripts\python -m reflow fabrikalar/mobilya.yaml --ariza M1 09:00 60
+.venv\Scripts\python -m reflow fabrikalar/mobilya.yaml --ariza M1 09:00 60 --konusma
 .venv\Scripts\python -m reflow fabrikalar/mobilya.yaml --deney 500
 ```
 
-## İlk sonuç
+Arıza bir siparişi geciktirecekse program planı uygulamadan önce onay ister. `--onayla` sormadan onaylar, `--konusma` ajanların bütün mesajlarını gösterir.
+
+## Ajanlar nasıl karar veriyor?
+
+1. **Koordinatör**, bozulan makinenin işlerini uygun makinelere duyurur.
+2. **Makine ajanları** işi ne zaman bitireceklerini teklif eder.
+3. Koordinatör her teklifi fabrikanın bir kopyasında dener. **Sipariş ajanı** o teklifle ne kadar gecikeceğini bildirir. Bütün fabrikanın ağırlıklı gecikmesi en az olan teklif kazanır.
+4. Hâlâ geciken siparişler öne alınmak ister. İstek yalnızca toplam gecikmeyi azaltıyorsa kabul edilir.
+5. Hiçbir sipariş daha geç bitmiyorsa plan otomatik uygulanır, yoksa **kullanıcıya** sorulur. Ret gelirse sıradaki plan önerilir.
+
+Ajanlar kural ve simülasyonla çalışır, dil modeli kullanılmaz. Bakım ajanı, arıza tahminiyle birlikte 5. aşamada eklenecek.
+
+## Sonuç
 
 Mobilya fabrikasında, her birinde 2 arıza olan 500 rastgele senaryo:
 
-| | İlk plana bağlı kal | Yeniden planla |
-|---|---|---|
-| Ortalama ağırlıklı gecikme | 762 | 542 (%29 daha az) |
+| | İlk plana bağlı kal | Basit kural | Ajanlar |
+|---|---|---|---|
+| Ortalama ağırlıklı gecikme | 762 | 542 | **426** |
 
-Yeniden planlama 368 senaryoda daha iyi, 107 senaryoda aynı, 25 senaryoda daha kötü sonuç verdi. Kötüleşmenin nedeni henüz incelenmedi. Kural her işi tek tek değerlendirir, bütün plana ve sipariş önceliğine bakmaz.
+Ajanlar toplam gecikmeyi ilk plana göre %44, basit kurala göre %21 azalttı. Basit kurala göre 332 senaryoda daha iyi, 155 senaryoda aynı, 13 senaryoda daha kötüydüler. Tek arızada ajanlar basit kuraldan kötü sonuç vermez, çünkü onun planını da denerler. Birden çok arızada bu garanti yoktur: ajanlar ikinci arızayı önceden bilmez.
 
-**Varsayımlar:** Tamir süresi arıza anında bilinir. Yarım kalan iş baştan yapılır. İşler makineler arasında beklemeden taşınır.
+**Varsayımlar:** Deneyde bütün planlar onaylanır, onay beklerken zaman geçmez. Tamir süresi arıza anında bilinir. Yarım kalan iş baştan yapılır. İşler makineler arasında beklemeden taşınır.
 
 ## Yapı
 
@@ -56,7 +68,8 @@ Yeniden planlama 368 senaryoda daha iyi, 107 senaryoda aynı, 25 senaryoda daha 
 | `reflow/planlama.py` | İşin hangi makineye gideceğini seçen kurallar |
 | `reflow/simulasyon.py` | Fabrikanın zaman içinde çalışması ve sonuç ölçüleri |
 | `reflow/arizalar.py` | Elle verilen ve rastgele arızalar |
-| `reflow/karsilastirma.py` | İlk plan ile yeniden planı aynı arızalarda karşılaştırma |
+| `reflow/ajanlar.py` | Makine ve sipariş ajanları, koordinatör, mesajlar |
+| `reflow/karsilastirma.py` | İlk plan, basit kural ve ajanları aynı arızalarda karşılaştırma |
 | `testler/` | Otomatik testler |
 
 **Ana başarı ölçüsü** ağırlıklı gecikmedir: her sipariş için `gecikme dakikası × öncelik` toplanır, düşük olan iyidir.

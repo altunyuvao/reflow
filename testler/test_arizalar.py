@@ -42,9 +42,9 @@ def test_elle_hesaplanan_ariza(iki_makine):
     k = karsilastir(iki_makine, [Ariza("A", 10, 60)])
     assert bitisler(k.sabit) == [100, 30, 130]
     assert k.sabit.agirlikli_gecikme == 65 + 60
-    assert bitisler(k.yeniden) == [60, 30, 90]
-    assert k.yeniden.agirlikli_gecikme == 25 + 20
-    assert [(y.baslangic, y.bitis) for y in k.yeniden.yarim_kalanlar] == [(0, 10)]
+    assert bitisler(k.kural) == [60, 30, 90]
+    assert k.kural.agirlikli_gecikme == 25 + 20
+    assert [(y.baslangic, y.bitis) for y in k.kural.yarim_kalanlar] == [(0, 10)]
 
 
 def test_kisa_arizada_tamiri_beklemek_secilebilir(iki_makine):
@@ -72,15 +72,16 @@ def test_hatali_ariza_reddedilir(iki_makine):
         Ariza("A", 0, 0)
 
 
+@pytest.mark.parametrize("ilk_tohum", [0, 25, 50, 75])
 @pytest.mark.parametrize("yol", FABRIKALAR, ids=lambda yol: yol.stem)
-def test_rastgele_arizalarda_kurallar_bozulmaz(yol):
+def test_rastgele_arizalarda_kurallar_bozulmaz(yol, ilk_tohum):
     fabrika = fabrika_yukle(yol)
-    for tohum in range(100):
+    for tohum in range(ilk_tohum, ilk_tohum + 25):
         arizalar = rastgele_arizalar(fabrika, tohum, adet=4)
         k = karsilastir(fabrika, arizalar)
-        for sonuc in (k.sabit, k.yeniden):
+        for sonuc in (k.sabit, k.kural, k.ajan):
             _kurallari_denetle(sonuc, arizalar)
-        assert Simulasyon(fabrika, arizalar=arizalar).calistir() == k.yeniden
+        assert Simulasyon(fabrika, arizalar=arizalar).calistir() == k.kural
 
 
 def _kurallari_denetle(sonuc, arizalar):

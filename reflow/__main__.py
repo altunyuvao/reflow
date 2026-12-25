@@ -3,13 +3,18 @@
 python -m reflow fabrikalar/mobilya.yaml                       arızasız gün
 python -m reflow fabrikalar/mobilya.yaml --ariza M1 09:00 60   M1 saat 09:00'da 60 dk bozulur
 python -m reflow fabrikalar/mobilya.yaml --deney 500           500 rastgele senaryo
+
+Arıza bir siparişi geciktirecekse plan için onay istenir. --onayla sormadan onaylar,
+--konusma ajanların bütün mesajlarını gösterir.
 """
 
 import argparse
 import sys
 
+from .ajanlar import Mesaj, Oneri
 from .arizalar import Ariza
 from .karsilastirma import Karsilastirma, deney, karsilastir
+from .modeller import Fabrika
 from .simulasyon import Simulasyon, Sonuc
 from .yukleyici import FabrikaHatasi, fabrika_yukle, saat_coz
 
@@ -41,35 +46,66 @@ def karsilastirma_raporu(k: Karsilastirma) -> str:
         f"Arıza: {a.makine_id}, {f.saat(a.baslangic)} - {f.saat(a.baslangic + a.sure)}"
         for a in k.arizalar
     ]
-    satirlar += [
-        "",
-        f"{'':<22}{'İlk plan':>12}{'Yeniden plan':>15}",
-        f"{'Geciken sipariş':<22}{len(k.sabit.geciken_siparisler):>12}"
-        f"{len(k.yeniden.geciken_siparisler):>15}",
-        f"{'Ağırlıklı gecikme':<22}{k.sabit.agirlikli_gecikme:>12.0f}"
-        f"{k.yeniden.agirlikli_gecikme:>15.0f}",
-        f"{'Son iş':<22}{f.saat(k.sabit.toplam_sure):>12}{f.saat(k.yeniden.toplam_sure):>15}",
+    sonuclar = (k.sabit, k.kural, k.ajan)
+    olculer = [
+        ("Geciken sipariş", [str(len(s.geciken_siparisler)) for s in sonuclar]),
+        ("Ağırlıklı gecikme", [f"{s.agirlikli_gecikme:.0f}" for s in sonuclar]),
+        ("Son iş", [f.saat(s.toplam_sure) for s in sonuclar]),
     ]
+    satirlar += ["", f"{'':<20}{'İlk plan':>12}{'Basit kural':>14}{'Ajanlar':>12}"]
+    satirlar += [f"{ad:<20}{a:>12}{b:>14}{c:>12}" for ad, (a, b, c) in olculer]
     return "\n".join(satirlar)
 
 
-def deney_raporu(sonuclar: list[Karsilastirma]) -> str:
-    adet = len(sonuclar)
-    sabit = [k.sabit.agirlikli_gecikme for k in sonuclar]
-    yeniden = [k.yeniden.agirlikli_gecikme for k in sonuclar]
-    # Kayan nokta farkları kazanç veya kayıp sayılmasın.
-    iyi = sum(y < s - 1e-6 for s, y in zip(sabit, yeniden))
-    kotu = sum(y > s + 1e-6 for s, y in zip(sabit, yeniden))
+def konusma_raporu(fabrika: Fabrika, mesajlar: tuple[Mesaj, ...]) -> str:
+    return "\n".join(
+        f"{fabrika.saat(m.zaman)}  {m.kimden} > {m.kime}  [{m.tur.value}] {m.icerik}"
+        for m in mesajlar
+    )
+
+
+def deney_raporu(gecikmeler: list[tuple[float, float, float]]) -> str:
+    adet = len(gecikmeler)
+    sabit, kural, ajan = (sum(sutun) / adet for sutun in zip(*gecikmeler))
     satirlar = [
         f"{adet} rastgele senaryo, her birinde 2 arıza",
-        f"Ortalama ağırlıklı gecikme: ilk plan {sum(sabit) / adet:.0f}, "
-        f"yeniden plan {sum(yeniden) / adet:.0f}",
-        f"Yeniden plan {iyi} senaryoda daha iyi, {adet - iyi - kotu} senaryoda aynı, "
-        f"{kotu} senaryoda daha kötü",
+        "Ortalama ağırlıklı gecikme",
+        f"  İlk plan     {sabit:.0f}",
+        f"  Basit kural  {kural:.0f}",
+        f"  Ajanlar      {ajan:.0f}",
+        "",
+        _kiyas("ilk plana", [(g[0], g[2]) for g in gecikmeler]),
+        _kiyas("basit kurala", [(g[1], g[2]) for g in gecikmeler]),
     ]
-    if sum(sabit):
-        satirlar.append(f"Toplam gecikmede azalma: %{(1 - sum(yeniden) / sum(sabit)) * 100:.0f}")
     return "\n".join(satirlar)
+
+
+def _kiyas(ad: str, ciftler: list[tuple[float, float]]) -> str:
+    # Kayan nokta farkları kazanç veya kayıp sayılmasın.
+    iyi = sum(ajan < diger - 1e-6 for diger, ajan in ciftler)
+    kotu = sum(ajan > diger + 1e-6 for diger, ajan in ciftler)
+    diger_toplam = sum(diger for diger, _ in ciftler)
+    azalma = 1 - sum(ajan for _, ajan in ciftler) / diger_toplam if diger_toplam else 0
+    return (
+        f"Ajanlar {ad} göre: {iyi} daha iyi, {len(ciftler) - iyi - kotu} aynı, "
+        f"{kotu} daha kötü; toplam gecikme %{azalma * 100:.0f} daha az"
+    )
+
+
+def _kullaniciya_sor(oneri: Oneri) -> bool:
+    print(f"\nÖneri: {oneri.baslik}")
+    for siparis, dakika in sorted(oneri.gecikme_artisi.items(), key=lambda g: -g[1]):
+        print(f"  {siparis.id} ({siparis.urun.ad}, öncelik {siparis.oncelik}): {dakika:.0f} dk daha geç")
+    print(f"  Toplam ağırlıklı gecikme: {oneri.tahmin.agirlikli_gecikme:.0f}")
+    while True:
+        try:
+            cevap = input("Onaylıyor musun? (e/h) ").strip().lower()
+        except EOFError:
+            raise ValueError("Plan onay istiyor; hepsini onaylamak için --onayla ekle") from None
+        if cevap in ("e", "evet"):
+            return True
+        if cevap in ("h", "hayır"):
+            return False
 
 
 def _ariza_coz(fabrika, degerler: list[str]) -> Ariza:
@@ -92,6 +128,8 @@ def main() -> int:
         help="makineyi boz; birden çok kez yazılabilir",
     )
     secim.add_argument("--deney", type=int, metavar="ADET", help="rastgele arıza senaryoları dene")
+    ayristirici.add_argument("--onayla", action="store_true", help="planları sormadan onayla")
+    ayristirici.add_argument("--konusma", action="store_true", help="ajan mesajlarını göster")
     secenekler = ayristirici.parse_args()
     if secenekler.deney is not None and secenekler.deney < 1:
         ayristirici.error("--deney en az 1 olmalı")
@@ -102,8 +140,12 @@ def main() -> int:
         if secenekler.deney:
             metin = deney_raporu(deney(fabrika, secenekler.deney))
         elif secenekler.ariza:
-            k = karsilastir(fabrika, [_ariza_coz(fabrika, a) for a in secenekler.ariza])
-            metin = f"{rapor(k.yeniden)}\n\n{karsilastirma_raporu(k)}"
+            arizalar = [_ariza_coz(fabrika, a) for a in secenekler.ariza]
+            onay = (lambda oneri: True) if secenekler.onayla else _kullaniciya_sor
+            k = karsilastir(fabrika, arizalar, onay)
+            metin = f"{rapor(k.ajan)}\n\n{karsilastirma_raporu(k)}"
+            if secenekler.konusma:
+                metin = f"{konusma_raporu(fabrika, k.mesajlar)}\n\n{metin}"
         else:
             metin = rapor(Simulasyon(fabrika).calistir())
     except (FabrikaHatasi, ValueError, OSError) as hata:
