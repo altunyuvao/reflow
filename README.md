@@ -10,41 +10,46 @@ Bir fabrikada makine bozulunca siparişler gecikmesin diye üretim planını yen
 
 ## Sonuçlar
 
-Aynı kod, yalnızca ayar dosyası değiştirilerek dört farklı fabrikada çalışır. Ölçü **ağırlıklı gecikmedir**: her sipariş için `gecikme dakikası × öncelik` toplanır, düşük olan iyidir.
+Aynı kod, yalnızca ayar dosyası değiştirilerek altı farklı fabrikada çalışır. Ölçü **ağırlıklı gecikmedir**: her sipariş için `gecikme dakikası × öncelik` toplanır, düşük olan iyidir.
 
-**Yeniden planlama:** fabrika başına 500 rastgele senaryo, her birinde 2 arıza.
+**Yeniden planlama:** fabrika başına 200 rastgele senaryo, her birinde 2 arıza.
 
 | Fabrika | İlk plana bağlı kal | Basit kural | Ajanlar | İlk plana göre |
 |---|---|---|---|---|
-| Mobilya (5 makine, 20 sipariş) | 761 | 542 | **426** | %44 daha az |
-| Tekstil (6 makine, 24 sipariş) | 574 | 339 | **223** | %61 daha az |
-| Gıda (7 makine, 24 sipariş) | 661 | 202 | **136** | %79 daha az |
-| Otomobil parçası (10 makine, 40 sipariş) | 504 | 133 | **90** | %82 daha az |
-
-**Bakım ajanı:** fabrika başına 200 rastgele gün, makineler aşındıkça bozuluyor. İki durumda da arızadan sonra ajanlar yeniden planlıyor.
-
-| Fabrika | Gecikme, bakım ajanı yok | Gecikme, bakım ajanı var | Günlük arıza |
-|---|---|---|---|
-| Mobilya | 240 | **42** | 2,08 → 0,34 |
-| Tekstil | 94 | **37** | 2,21 → 0,61 |
-| Gıda | 94 | **31** | 2,08 → 0,89 |
-| Otomobil parçası | 111 | **25** | 4,01 → 1,77 |
+| Mobilya (5 makine, 20 sipariş) | 775 | 553 | **404** | %48 daha az |
+| Tekstil (6 makine, 24 sipariş) | 599 | 355 | **211** | %65 daha az |
+| Gıda (7 makine, 24 sipariş) | 671 | 196 | **112** | %83 daha az |
+| Otomobil parçası (10 makine, 40 sipariş) | 489 | 138 | **81** | %83 daha az |
+| Bisiklet, montajlı (8 makine, 20 sipariş) | 389 | 176 | **114** | %71 daha az |
+| İçecek, sürekli akış (8 makine, 18 sipariş) | 566 | 184 | **109** | %81 daha az |
 
 **En iyi plana uzaklık:** aynı arıza anı OR-Tools CP-SAT ile de çözüldü. Fabrika başına 24 senaryo, her birinde 1 arıza, çözücüye en fazla 10 saniye.
 
 | Fabrika | Basit kural | Ajanlar | OR-Tools | Ajanlar OR-Tools'a eşit |
 |---|---|---|---|---|
-| Mobilya | 253,8 | 194,6 | **159,3** | 24 senaryonun 14'ü |
-| Otomobil parçası | 35,7 | 30,9 | **20,0** | 24 senaryonun 15'i |
+| Mobilya | 253,8 | 168,5 | **159,6** | 24 senaryonun 14'ü |
+| Otomobil parçası | 35,7 | 22,4 | **20,2** | 24 senaryonun 20'si |
+| Bisiklet | 45,4 | 21,8 | **19,4** | 24 senaryonun 21'i |
 
-Ajanlar ortalama yaklaşık 0,05 saniyede karar verir, ama OR-Tools daha iyi planlar bulur. OR-Tools en iyi planı mobilyada 17, otomobilde 23 senaryoda kanıtladı.
+Ajanlar bu deneyde ortalama 0,25-0,36 saniyede karar verdi. OR-Tools hâlâ biraz daha iyi; en iyi planı mobilyada 17, diğer ikisinde 23 senaryoda kanıtladı.
+
+**Bakım ajanı:** fabrika başına 48 rastgele gün. Tabloda bakım ajanı yokken ve varken oluşan gecikme var. Ajan, modelinin öğrendiği arızalarla da öğrenmediği arızalarla da sınandı.
+
+| Fabrika | Tanıdığı arızalar | Ömürler tahminden çok farklı | Aşınmayla ilgisiz arızalar |
+|---|---|---|---|
+| Mobilya | 164 → **8** | 206 → **120** | 329 → 345 |
+| Tekstil | 75 → **25** | 93 → **65** | 320 → 356 |
+| Gıda | 78 → **19** | 91 → **39** | 255 → 262 |
+| Otomobil parçası | 95 → **28** | 135 → **80** | 304 → 359 |
+
+Arızalar aşınmaya bağlıysa bakım ajanı, tahmini tutmasa bile gecikmeyi azaltır. Arızalar tamamen rastgeleyse bakım boşa gider ve gecikme %3-18 artar.
 
 **Arıza modeli:** AI4I 2020 verisinin eğitimde kullanılmayan dörtte birinde (2.500 satır, 85 arıza) arızaların %67'sini yakaladı, alarmlarının %89'u doğruydu. Ortalama kesinliği 0,80 (rastgele tahminde 0,03 olurdu).
 
 ### Bu sonuçlar neyi göstermez?
 
-- Bakım deneyindeki arızalar, modelin eğitildiği veri setinin yayımlanmış kurallarıyla üretildi. Gerçek bir fabrikada kazanç daha düşük olabilir.
-- Ajanlar her zaman kazanmaz. İki arızalı senaryolarda, fabrikaya göre 500'ün 7 ila 17'sinde basit kuraldan kötü sonuç verdiler, çünkü ikinci arızayı önceden bilmezler.
+- Bütün arızalar benzetimdir. Bakım ajanının gerçek başarısı ancak gerçek bir fabrikanın verisiyle ölçülebilir.
+- Ajanlar her zaman kazanmaz. İki arızalı senaryolarda, fabrikaya göre 200'ün 3 ila 10'unda basit kuraldan kötü sonuç verdiler, çünkü ikinci arızayı önceden bilmezler.
 - Deneylerde bütün öneriler otomatik onaylandı.
 - Tamir süresinin arıza anında bilindiği, yarım kalan işin baştan yapıldığı ve işlerin makineler arasında beklemeden taşındığı varsayılır.
 
@@ -58,15 +63,15 @@ python -m venv .venv
 .venv\Scripts\python -m ekran
 ```
 
-Ekran tarayıcıda açılır. Günü başlatın, sahada bir makineye tıklayıp bozun ve ajanların planına karar verin.
+Ekran tarayıcıda açılır ve kısa bir tanıtımla başlar. Günü başlatın, bir makineye tıklayıp bozun; sarı oklar ajanların önerisini gösterir, uygulanıp uygulanmayacağına siz karar verirsiniz.
 
 Komut satırından:
 
 | Komut (`.venv\Scripts\python -m reflow fabrikalar/mobilya.yaml` ile başlar) | Ne yapar? |
 |---|---|
 | `--ariza M1 09:00 60 --konusma` | M1'i saat 09.00'da 60 dakika bozar, ajan mesajlarını gösterir |
-| `--deney 500` | Yeniden planlama deneyi |
-| `--bakim-deneyi 200` | Bakım ajanı deneyi |
+| `--deney 200` | Yeniden planlama deneyi |
+| `--bakim-deneyi 48` | Bakım ajanı deneyi, üç arıza türüyle |
 | `--optimum 24` | OR-Tools karşılaştırması |
 
 Testler: `.venv\Scripts\python -m pytest`
@@ -79,7 +84,8 @@ Akış, Contract Net Protocol'e dayanır:
 2. **Makine ajanları** işi ne zaman bitireceklerini teklif eder.
 3. Koordinatör her teklifi fabrikanın bir kopyasında dener. **Sipariş ajanı** o teklifle ne kadar gecikeceğini bildirir. Bütün fabrikanın gecikmesi en az olan teklif kazanır.
 4. Hâlâ geciken siparişler öne alınmak ister. İstek yalnızca toplam gecikmeyi azaltıyorsa kabul edilir.
-5. Hiçbir sipariş daha geç bitmiyorsa plan otomatik uygulanır, yoksa **kullanıcıya** sorulur.
+5. **Takas turunda** siparişler sıralarını ve makinelerini değiştirmeyi önerir. En fazla 500 takas denenir, bulunan en iyi plan saklanır.
+6. Hiçbir sipariş daha geç bitmiyorsa plan otomatik uygulanır, yoksa **kullanıcıya** sorulur.
 
 **Bakım ajanı**, riskli bir makine yeni işe başlamadan önce uyarır. Koordinatör "şimdi bakım yap" ile "devam et ve arızayı göze al" seçeneklerinin beklenen gecikmesini karşılaştırır. Sensörü olan makinelerde risk, AI4I verisiyle eğitilmiş modelden gelir; olmayanlarda son bakımdan beri geçen çalışma süresinden (Weibull) hesaplanır.
 
@@ -92,8 +98,10 @@ Kararlar kural, simülasyon ve makine öğrenmesiyle verilir; dil modeli kullan�
 - `hazirlik`: ürün değişince gereken ayar süresi ([tekstil.yaml](fabrikalar/tekstil.yaml))
 - `en_cok_bekleme`: ürünün bozulmadan bekleyebileceği süre ([gida.yaml](fabrikalar/gida.yaml))
 - Birden fazla iş yapabilen makineler ([otomobil.yaml](fabrikalar/otomobil.yaml))
+- `once`: ayrı yapılan parçaların montajda birleşmesi ([bisiklet.yaml](fabrikalar/bisiklet.yaml))
+- `akis`: önceki adım bitmeden ürünün sonraki makineye akması ([icecek.yaml](fabrikalar/icecek.yaml))
 
-**Kapsam:** işleri adım adım makinelerden geçen fabrikalar. Rafineri gibi sürekli akan üretim ve montajda parça birleştirme desteklenmez. OR-Tools karşılaştırması hazırlık ve bekleme sınırı olan fabrikalarda çalışmaz.
+**Kapsam:** işleri adım adım makinelerden geçen, montajlı veya partiler hâlinde akan fabrikalar. Rafineri gibi hiç durmayan tesisler desteklenmez. `en_cok_bekleme`, montaj ve akışla birlikte kullanılamaz. OR-Tools karşılaştırması hazırlık, bekleme sınırı ve sürekli akış olan fabrikalarda çalışmaz.
 
 ## Yapı
 
@@ -104,6 +112,7 @@ Kararlar kural, simülasyon ve makine öğrenmesiyle verilir; dil modeli kullan�
 | `reflow/simulasyon.py` | Fabrikanın zaman içinde çalışması (SimPy) |
 | `reflow/planlama.py` | Basit atama kuralları |
 | `reflow/ajanlar.py` | Makine, sipariş ve bakım ajanları, koordinatör, mesajlar |
+| `reflow/takas.py` | Takas turu: planı deneyerek iyileştirme |
 | `reflow/tahmin.py` | Arıza riski modeli (scikit-learn) |
 | `reflow/arizalar.py` | Elle verilen, rastgele ve aşınmaya bağlı arızalar |
 | `reflow/karsilastirma.py`, `optimum.py` | Deneyler ve OR-Tools karşılaştırması |
