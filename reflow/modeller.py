@@ -2,10 +2,12 @@
 
 Bütün zamanlar, fabrikanın açılışından itibaren geçen dakikadır.
 Modeller hangi sektörde olduğumuzu bilmez: bir makine yalnızca yapabildiği
-işlemlerle, bir ürün yalnızca geçmesi gereken adımlarla tanımlanır.
+işlemlerle, bir ürün yalnızca geçmesi gereken adımlarla tanımlanır. Adımlar bir
+zincir olabilir veya ayrı yapılan parçalar bir montaj adımında birleşebilir.
 """
 
 from dataclasses import dataclass, field
+from functools import cached_property
 
 
 @dataclass(frozen=True)
@@ -40,12 +42,25 @@ class Adim:
     islem: str
     sure: float  # hızı 1.0 olan makinedeki süre
     en_cok_bekleme: float | None = None  # önceki adımdan sonra; aşılırsa ürün bozulur
+    onceki: tuple[int, ...] = ()  # başlamadan önce bitmesi gereken adımlar
+    akis: float | None = None  # sürekli akış: önceki adım başladıktan bu kadar dk sonra başlar
 
 
 @dataclass(frozen=True)
 class Urun:
     ad: str
-    adimlar: tuple[Adim, ...]
+    adimlar: tuple[Adim, ...]  # her adım, `onceki` adımlarından sonra gelir
+
+    @cached_property
+    def ilk_adimlar(self) -> tuple[int, ...]:
+        return tuple(no for no, a in enumerate(self.adimlar) if not a.onceki)
+
+    @cached_property
+    def sonrakiler(self) -> tuple[tuple[int, ...], ...]:
+        return tuple(
+            tuple(s for s, a in enumerate(self.adimlar) if no in a.onceki)
+            for no in range(len(self.adimlar))
+        )
 
 
 @dataclass(frozen=True)
@@ -69,14 +84,9 @@ class Is:
     def adim(self) -> Adim:
         return self.siparis.urun.adimlar[self.adim_no]
 
-    def sonraki(self, zaman: float) -> "Is | None":
-        if self.adim_no + 1 < len(self.siparis.urun.adimlar):
-            return Is(self.siparis, self.adim_no + 1, self.deneme, zaman)
-        return None
-
     def bozuldu_mu(self, zaman: float) -> bool:
         sinir = self.adim.en_cok_bekleme
-        return self.adim_no > 0 and sinir is not None and zaman - self.hazir > sinir + 1e-9
+        return bool(self.adim.onceki) and sinir is not None and zaman - self.hazir > sinir + 1e-9
 
     def sure(self, makine: Makine) -> float:
         return self.adim.sure / makine.hizlar[self.adim.islem]

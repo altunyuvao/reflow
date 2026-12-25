@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from reflow.ajanlar import Oneri, Tur
-from reflow.modeller import Fabrika
+from reflow.modeller import Fabrika, Urun
 from reflow.oturum import Oturum
 from reflow.yukleyici import fabrika_yukle
 
@@ -119,6 +119,7 @@ def _fabrika(f: Fabrika) -> dict:
                 "teslim": s.teslim,
                 "oncelik": s.oncelik,
                 "adimlar": [a.islem for a in s.urun.adimlar],
+                "kollar": _kollar(s.urun),
             }
             for s in f.siparisler
         ],
@@ -130,10 +131,22 @@ def _islem_sirasi(f: Fabrika) -> dict[str, int]:
     sira = {islem: 0 for m in f.makineler for islem in m.hizlar}
     for _ in range(len(sira)):
         for s in f.siparisler:
-            adimlar = [a.islem for a in s.urun.adimlar]
-            for once, sonra in zip(adimlar, adimlar[1:]):
-                sira[sonra] = max(sira[sonra], min(sira[once] + 1, len(sira)))
+            for adim in s.urun.adimlar:
+                for no in adim.onceki:
+                    once = s.urun.adimlar[no].islem
+                    if once != adim.islem:
+                        yer = min(sira[once] + 1, len(sira))
+                        sira[adim.islem] = max(sira[adim.islem], yer)
     return sira
+
+
+def _kollar(urun: Urun) -> list[int]:
+    """Ekranda ayrı kutu olarak ilerleyen parçalar: montajda birleşip tek kutu olurlar."""
+    kollar: list[int] = []
+    for adim in urun.adimlar:
+        bos = max(kollar, default=-1) + 1
+        kollar.append(min((kollar[no] for no in adim.onceki), default=bos))
+    return kollar
 
 
 def _durum(o: Oturum) -> dict:

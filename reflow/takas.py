@@ -142,18 +142,21 @@ def takas_et(
 
 def _alt_sinir(fabrika: Fabrika, durum: Durum, kalan: set[tuple[str, int]]) -> float:
     """Hiç sıra beklenmese bile oluşacak gecikme. Buna ulaşan plan daha iyileştirilemez."""
-    bitisler: dict[str, float] = {}
-    for is_, bitis in [
-        *((k.is_, k.bitis) for k in durum.kayitlar),
-        *((m.aktif, m.mesgul_bitis) for m in durum.makineler.values() if m.aktif),
-    ]:
-        bitisler[is_.siparis.id] = max(bitis, bitisler.get(is_.siparis.id, 0.0))
+    bitmis = {(k.is_.siparis.id, k.is_.adim_no): k.bitis for k in durum.kayitlar}
+    for m in durum.makineler.values():
+        if m.aktif:
+            bitmis[m.aktif.siparis.id, m.aktif.adim_no] = m.mesgul_bitis
     toplam = 0.0
     for s in fabrika.siparisler:
-        isler = [Is(s, no) for no in range(len(s.urun.adimlar)) if (s.id, no) in kalan]
-        en_kisa = sum(
-            min(i.sure(m) for m in fabrika.uygun_makineler(i.adim.islem)) for i in isler
-        )
-        bitis = max(bitisler.get(s.id, 0.0), durum.zaman if isler else 0.0) + en_kisa
-        toplam += max(0.0, bitis - s.teslim) * s.oncelik
+        bitisler: list[float] = []
+        for no, adim in enumerate(s.urun.adimlar):
+            if (s.id, no) not in kalan:
+                bitisler.append(bitmis.get((s.id, no), 0.0))
+                continue
+            is_ = Is(s, no)
+            en_kisa = min(is_.sure(m) for m in fabrika.uygun_makineler(adim.islem))
+            # Akan üründe önceki adımın bitişi beklenmez.
+            hazir = 0.0 if adim.akis else max((bitisler[o] for o in adim.onceki), default=0.0)
+            bitisler.append(max(durum.zaman, hazir) + en_kisa)
+        toplam += max(0.0, max(bitisler) - s.teslim) * s.oncelik
     return toplam

@@ -1,0 +1,54 @@
+# Sürekli akış: içecek hatta akar. Bir adım bitmeden sonraki adım başlar.
+ad: İçecek Fabrikası
+acilis: "06:00"
+
+makineler:
+  - { id: I1, ad: Karışım tankı 1, islemler: { karışım: 1.0 }, omur: 500, asinma: 80 }
+  - { id: I2, ad: Karışım tankı 2, islemler: { karışım: 1.0 }, omur: 500, asinma: 200 }
+  - { id: I3, ad: Dolum hattı 1, islemler: { dolum: 1.0 }, hazirlik: { dolum: 5 }, omur: 380, asinma: 120 }
+  - { id: I4, ad: Dolum hattı 2, islemler: { dolum: 1.0 }, hazirlik: { dolum: 5 }, omur: 380, asinma: 30 }
+  - { id: I5, ad: Etiketleme 1, islemler: { etiket: 1.0 }, omur: 450, asinma: 60 }
+  - { id: I6, ad: Etiketleme 2, islemler: { etiket: 1.0 }, omur: 450, asinma: 180 }
+  - { id: I7, ad: Paketleme 1, islemler: { paketleme: 1.0 } }
+  - { id: I8, ad: Paketleme 2, islemler: { paketleme: 1.0 } }
+
+# "akis: 5": önceki adım başladıktan 5 dakika sonra ürün buraya ulaşır ve iş başlar.
+urunler:
+  - ad: Limonata
+    adimlar:
+      - { islem: karışım, sure: 25 }
+      - { islem: dolum, sure: 30, akis: 10 }
+      - { islem: etiket, sure: 26, akis: 4 }
+      - { islem: paketleme, sure: 26, akis: 4 }
+  - ad: Gazoz
+    adimlar:
+      - { islem: karışım, sure: 20 }
+      - { islem: dolum, sure: 24, akis: 8 }
+      - { islem: etiket, sure: 22, akis: 4 }
+      - { islem: paketleme, sure: 20, akis: 4 }
+  - ad: Meyve suyu
+    adimlar:
+      - { islem: karışım, sure: 30 }
+      - { islem: dolum, sure: 34, akis: 12 }
+      - { islem: etiket, sure: 30, akis: 5 }
+      - { islem: paketleme, sure: 30, akis: 5 }
+
+siparisler:
+  - { id: S01, urun: Gazoz, teslim: "07:05", oncelik: 3 }
+  - { id: S02, urun: Gazoz, teslim: "07:20", oncelik: 2 }
+  - { id: S03, urun: Limonata, teslim: "07:45", oncelik: 1 }
+  - { id: S04, urun: Gazoz, teslim: "07:50", oncelik: 1 }
+  - { id: S05, urun: Limonata, teslim: "08:15", oncelik: 1 }
+  - { id: S06, urun: Limonata, teslim: "08:30", oncelik: 2 }
+  - { id: S07, urun: Limonata, teslim: "08:45", oncelik: 1 }
+  - { id: S08, urun: Limonata, teslim: "09:00", oncelik: 1 }
+  - { id: S09, urun: Gazoz, teslim: "09:05", oncelik: 3 }
+  - { id: S10, urun: Gazoz, teslim: "09:20", oncelik: 2 }
+  - { id: S11, urun: Limonata, teslim: "09:45", oncelik: 1 }
+  - { id: S12, urun: Gazoz, teslim: "09:50", oncelik: 1 }
+  - { id: S13, urun: Limonata, teslim: "10:15", oncelik: 1 }
+  - { id: S14, urun: Limonata, teslim: "10:30", oncelik: 2 }
+  - { id: S15, urun: Limonata, teslim: "10:45", oncelik: 1 }
+  - { id: S16, urun: Limonata, teslim: "11:00", oncelik: 1 }
+  - { id: S17, urun: Gazoz, teslim: "11:05", oncelik: 3 }
+  - { id: S18, urun: Gazoz, teslim: "11:20", oncelik: 2 }

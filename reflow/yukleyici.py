@@ -40,6 +40,7 @@ def fabrika_olustur(veri: dict) -> Fabrika:
         if ad in urunler:
             raise FabrikaHatasi(f"Aynı ürün iki kez tanımlanmış: {ad}")
         adimlar = []
+        adlar: list[str] = []
         for a in _liste(u, "adimlar", ad):
             islem = _al(a, "islem", ad)
             if islem not in yapilabilen:
@@ -47,8 +48,21 @@ def fabrika_olustur(veri: dict) -> Fabrika:
             bekleme = a.get("en_cok_bekleme")
             if bekleme is not None:
                 bekleme = _pozitif(bekleme, f"{ad}/{islem} en çok bekleme süresi")
-            adimlar.append(
-                Adim(islem, _pozitif(_al(a, "sure", ad), f"{ad}/{islem} süresi"), bekleme)
+            onceki = _onceki_adimlar(a, ad, adlar)
+            akis = a.get("akis")
+            if akis is not None:
+                akis = _pozitif(akis, f"{ad}/{islem} akış süresi")
+                if len(onceki) != 1 or bekleme is not None:
+                    raise FabrikaHatasi(
+                        f"{ad}/{islem}: 'akis' tek önceki adım ister, 'en_cok_bekleme' ile kullanılmaz"
+                    )
+            sure = _pozitif(_al(a, "sure", ad), f"{ad}/{islem} süresi")
+            adimlar.append(Adim(islem, sure, bekleme, onceki, akis))
+            adlar.append(str(a.get("ad", islem)))
+        dallanan = any(len(a.onceki) != (no > 0) for no, a in enumerate(adimlar))
+        if any(a.en_cok_bekleme for a in adimlar) and (dallanan or any(a.akis for a in adimlar)):
+            raise FabrikaHatasi(
+                f"{ad}: 'en_cok_bekleme' montajlı veya sürekli akan üründe desteklenmiyor"
             )
         urunler[ad] = Urun(ad, tuple(adimlar))
 
@@ -68,6 +82,18 @@ def fabrika_olustur(veri: dict) -> Fabrika:
     _benzersiz([s.id for s in siparisler], "sipariş")
 
     return Fabrika(str(_al(veri, "ad", "fabrika")), acilis, tuple(makineler), tuple(siparisler))
+
+
+def _onceki_adimlar(a: dict, urun: str, adlar: list[str]) -> tuple[int, ...]:
+    """`once` yazılmamışsa adım, listedeki bir önceki adımı bekler."""
+    if "once" not in a:
+        return (len(adlar) - 1,) if adlar else ()
+    if not isinstance(a["once"], list):
+        raise FabrikaHatasi(f"{urun}: 'once' bir liste olmalı")
+    for ad in a["once"]:
+        if adlar.count(ad) != 1:
+            raise FabrikaHatasi(f"{urun}: 'once' içindeki '{ad}' daha önce tam bir kez yazılmalı")
+    return tuple(sorted({adlar.index(ad) for ad in a["once"]}))
 
 
 def _makine(m: dict, kimlik: str, hizlar: dict[str, float]) -> Makine:

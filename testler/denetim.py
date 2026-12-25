@@ -10,11 +10,19 @@ def kurallari_denetle(sonuc):
         assert son == sum(i.siparis == siparis for i in sonuc.bozulanlar)
         adimlar = [k for k in kayitlar if k.is_.deneme == son]
         # Her adım tam bir kez, sırasıyla ve bekleme sınırı aşılmadan yapılır.
-        assert [k.is_.adim_no for k in adimlar] == list(range(len(siparis.urun.adimlar)))
-        for once, sonra in pairwise(adimlar):
-            assert once.bitis <= sonra.baslangic
-            sinir = sonra.is_.adim.en_cok_bekleme
-            assert sinir is None or sonra.baslangic - once.bitis <= sinir + 1e-6
+        yapilan = {k.is_.adim_no: k for k in adimlar}
+        assert len(adimlar) == len(yapilan) == len(siparis.urun.adimlar)
+        for sonra in adimlar:
+            adim = sonra.is_.adim
+            for once in (yapilan[no] for no in adim.onceki):
+                if adim.akis is None:
+                    assert once.bitis <= sonra.baslangic
+                    sinir = adim.en_cok_bekleme
+                    assert sinir is None or sonra.baslangic - once.bitis <= sinir + 1e-6
+                else:  # sürekli akış: besleyen adımdan ne önce başlar ne önce biter
+                    en_erken = min(once.baslangic + once.hazirlik + adim.akis, once.bitis)
+                    assert sonra.baslangic >= en_erken - 1e-6
+                    assert sonra.bitis >= once.bitis - 1e-6
 
     for makine in sonuc.fabrika.makineler:
         isler = [k for k in sonuc.kayitlar + sonuc.yarim_kalanlar if k.makine.id == makine.id]

@@ -23,16 +23,16 @@ from .yukleyici import FabrikaHatasi, fabrika_yukle, saat_coz
 
 def rapor(sonuc: Sonuc) -> str:
     f = sonuc.fabrika
-    satirlar = [f"{'Sipariş':<9}{'Ürün':<14}{'Öncelik':<9}{'Teslim':<8}{'Bitiş':<8}Durum"]
+    satirlar = [f"{'Sipariş':<9}{'Ürün':<17}{'Öncelik':<9}{'Teslim':<8}{'Bitiş':<8}Durum"]
     for s in f.siparisler:
         gecikme = sonuc.gecikme(s)
         durum = f"{gecikme:.0f} dk gecikti" if gecikme else "zamanında"
         satirlar.append(
-            f"{s.id:<9}{s.urun.ad:<14}{s.oncelik:<9}{f.saat(s.teslim):<8}"
+            f"{s.id:<9}{s.urun.ad:<17}{s.oncelik:<9}{f.saat(s.teslim):<8}"
             f"{f.saat(sonuc.bitis(s)):<8}{durum}"
         )
     satirlar += ["", "Makine doluluğu"]
-    satirlar += [f"  {m.ad:<14}%{sonuc.doluluk(m) * 100:.0f}" for m in f.makineler]
+    satirlar += [f"  {m.ad:<17}%{sonuc.doluluk(m) * 100:.0f}" for m in f.makineler]
     satirlar += [
         "",
         f"Son iş: {f.saat(sonuc.toplam_sure)}",
@@ -131,7 +131,8 @@ def _kiyas(ad: str, ciftler: list[tuple[float, float]]) -> str:
     azalma = 1 - sum(ajan for _, ajan in ciftler) / diger_toplam if diger_toplam else 0
     return (
         f"Ajanlar {ad} göre: {iyi} daha iyi, {len(ciftler) - iyi - kotu} aynı, "
-        f"{kotu} daha kötü; toplam gecikme %{azalma * 100:.0f} daha az"
+        f"{kotu} daha kötü; toplam gecikme "
+        f"%{abs(azalma) * 100:.0f} daha {'az' if azalma >= 0 else 'çok'}"
     )
 
 

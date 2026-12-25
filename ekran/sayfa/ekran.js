@@ -118,7 +118,7 @@ function parcalar() {
   const acik = new Map();
   for (const x of durum.isler) {
     if (x.bit <= zaman + AN) continue;
-    const anahtar = `${x.siparis}/${x.kol ?? 0}`;
+    const anahtar = `${x.siparis}/${siparisler.get(x.siparis).kollar[x.adim]}`;
     if (!acik.has(anahtar) || x.bas < acik.get(anahtar).bas) acik.set(anahtar, x);
   }
   return acik;
@@ -185,7 +185,10 @@ function sahayiCiz() {
   const bitenler = fabrika.siparisler.filter((s) => bitisi(s.id) <= zaman + AN).length;
   const [rs, ru, re, rb] = yer($("raf"));
   for (const [anahtar, el] of kutular) {
-    if (!hedefler.has(anahtar)) hedefler.set(anahtar, [rs + re / 2 - 18, ru + rb / 2 - 12, true]);
+    if (hedefler.has(anahtar)) continue;
+    // Birleşen parça ana kutunun yanına, biten sipariş rafa gider.
+    const ana = hedefler.get(`${anahtar.split("/")[0]}/0`);
+    hedefler.set(anahtar, ana ? [ana[0], ana[1], true] : [rs + re / 2 - 18, ru + rb / 2 - 12, true]);
   }
   for (const [anahtar, [x, y, gizli]] of hedefler) {
     let el = kutular.get(anahtar);

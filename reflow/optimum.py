@@ -4,7 +4,7 @@ Arızadan sonra kalan bütün işler OR-Tools CP-SAT ile yeniden sıralanır. Ç
 sınırında kesilirse bulduğu plan en iyisi olmayabilir; alt sınır, hiçbir planın
 ondan daha az gecikemeyeceğini kanıtlar.
 
-Hazırlık veya bekleme sınırı olan fabrikalar bu modelin dışındadır.
+Hazırlık, bekleme sınırı veya sürekli akış olan fabrikalar bu modelin dışındadır.
 """
 
 import os
@@ -45,9 +45,9 @@ def en_iyi_plan(fabrika: Fabrika, durum: Durum, sure_siniri: float, ornek: Sonuc
     `ornek`, çözücüye başlangıç noktası olarak verilir; sonuç ondan kötü olamaz.
     """
     if any(m.hazirlik for m in fabrika.makineler) or any(
-        a.en_cok_bekleme for s in fabrika.siparisler for a in s.urun.adimlar
+        a.en_cok_bekleme or a.akis for s in fabrika.siparisler for a in s.urun.adimlar
     ):
-        raise ValueError("OR-Tools modeli hazırlık ve bekleme sınırını desteklemiyor")
+        raise ValueError("OR-Tools modeli hazırlık, bekleme sınırı ve sürekli akışı desteklemiyor")
 
     def tam(dakika: float) -> int:
         return round(dakika * BIRIM)
@@ -66,15 +66,17 @@ def en_iyi_plan(fabrika: Fabrika, durum: Durum, sure_siniri: float, ornek: Sonuc
     ornek_yeri = {(k.is_.siparis.id, k.is_.adim_no): k for k in ornek.kayitlar}
     hedef = []
     for siparis in fabrika.siparisler:
-        siradaki, bitis = _kaldigi_yer(durum, siparis)
-        bitis = simdi if bitis is None else tam(bitis)
-        for no in range(siradaki, len(siparis.urun.adimlar)):
+        bitisler = {no: tam(b) for no, b in _baslamis_adimlar(durum, siparis).items()}
+        for no, adim in enumerate(siparis.urun.adimlar):
+            if no in bitisler:
+                continue
             is_ = Is(siparis, no)
             ad = f"{siparis.id}_{no}"
             yer = ornek_yeri[siparis.id, no]
             baslangic = model.new_int_var(simdi, ufuk, f"bas_{ad}")
             son = model.new_int_var(simdi, ufuk, f"son_{ad}")
-            model.add(baslangic >= bitis)
+            for onceki in adim.onceki:
+                model.add(baslangic >= bitisler[onceki])
             model.add_hint(baslangic, tam(yer.baslangic))
             model.add_hint(son, tam(yer.bitis))
             secimler = []
@@ -88,9 +90,10 @@ def en_iyi_plan(fabrika: Fabrika, durum: Durum, sure_siniri: float, ornek: Sonuc
                 )
                 secimler.append(secildi)
             model.add_exactly_one(secimler)
-            bitis = son
+            bitisler[no] = son
         gecikme = model.new_int_var(0, ufuk, f"gecikme_{siparis.id}")
-        model.add(gecikme >= bitis - tam(siparis.teslim))
+        for bitis in bitisler.values():
+            model.add(gecikme >= bitis - tam(siparis.teslim))
         hedef.append(siparis.oncelik * gecikme)
 
     for isler in makine_isleri.values():
@@ -110,16 +113,16 @@ def en_iyi_plan(fabrika: Fabrika, durum: Durum, sure_siniri: float, ornek: Sonuc
     )
 
 
-def _kaldigi_yer(durum: Durum, siparis) -> tuple[int, float | None]:
-    """Siparişin yapılacak ilk adımı ve ondan önceki adımın bitişi."""
-    for m in durum.makineler.values():
-        if m.aktif and m.aktif.siparis == siparis:
-            return m.aktif.adim_no + 1, m.mesgul_bitis
-    bitenler = [k for k in durum.kayitlar if k.is_.siparis == siparis]
-    if not bitenler:
-        return 0, None
-    son = max(bitenler, key=lambda k: k.is_.adim_no)
-    return son.is_.adim_no + 1, son.bitis
+def _baslamis_adimlar(durum: Durum, siparis) -> dict[int, float]:
+    """Siparişin bitmiş veya sürmekte olan adımları ve bitiş anları."""
+    return {
+        **{k.is_.adim_no: k.bitis for k in durum.kayitlar if k.is_.siparis == siparis},
+        **{
+            m.aktif.adim_no: m.mesgul_bitis
+            for m in durum.makineler.values()
+            if m.aktif and m.aktif.siparis == siparis
+        },
+    }
 
 
 class _Gozlemci(Koordinator):
