@@ -28,3 +28,17 @@ def test_makine_bozulur_reddedilir_ve_onaylanir():
     ekran.button(key="bastan").click().run()
     assert ekran.metric[0].value == "08:00"
     assert not ekran.session_state.oturum.arizalar
+
+
+@pytest.mark.parametrize("dosya", ["gida.yaml", "otomobil.yaml", "tekstil.yaml"])
+def test_her_fabrikada_gun_sonuna_kadar_oynar(dosya):
+    ekran = AppTest.from_file(str(UYGULAMA), default_timeout=30).run()
+    ekran.selectbox(key="fabrika").select(dosya).run()
+    oturum = ekran.session_state.oturum
+    while not oturum.bitti:
+        oturum.ilerle(60)
+        ekran.run()
+        assert not ekran.exception
+        if oturum.bekleyen:
+            ekran.button(key="onayla").click().run()
+    assert ekran.run().success
