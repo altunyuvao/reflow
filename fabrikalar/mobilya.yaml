@@ -34,23 +34,23 @@ urunler:
       - {islem: paketleme, sure: 5}
 
 siparisler:
-  - {id: S01, urun: Masa, teslim: "09:45", oncelik: 3}
-  - {id: S02, urun: Raf, teslim: "09:30", oncelik: 1}
-  - {id: S03, urun: Sandalye, teslim: "10:00", oncelik: 2}
-  - {id: S04, urun: Kitaplık, teslim: "10:30", oncelik: 1}
-  - {id: S05, urun: Sandalye, teslim: "10:30", oncelik: 1}
-  - {id: S06, urun: Masa, teslim: "11:00", oncelik: 2}
-  - {id: S07, urun: Raf, teslim: "10:45", oncelik: 1}
-  - {id: S08, urun: Kitaplık, teslim: "11:30", oncelik: 3}
-  - {id: S09, urun: Sandalye, teslim: "11:30", oncelik: 1}
-  - {id: S10, urun: Masa, teslim: "12:00", oncelik: 1}
-  - {id: S11, urun: Raf, teslim: "11:45", oncelik: 2}
-  - {id: S12, urun: Sandalye, teslim: "12:15", oncelik: 1}
-  - {id: S13, urun: Kitaplık, teslim: "12:45", oncelik: 2}
-  - {id: S14, urun: Masa, teslim: "13:00", oncelik: 1}
-  - {id: S15, urun: Sandalye, teslim: "13:00", oncelik: 3}
-  - {id: S16, urun: Raf, teslim: "13:00", oncelik: 1}
-  - {id: S17, urun: Masa, teslim: "13:30", oncelik: 1}
-  - {id: S18, urun: Kitaplık, teslim: "14:00", oncelik: 2}
-  - {id: S19, urun: Sandalye, teslim: "14:00", oncelik: 1}
-  - {id: S20, urun: Masa, teslim: "14:15", oncelik: 1}
+  - {id: S01, urun: Masa, teslim: "09:30", oncelik: 3}
+  - {id: S02, urun: Raf, teslim: "08:40", oncelik: 1}
+  - {id: S03, urun: Sandalye, teslim: "09:30", oncelik: 2}
+  - {id: S04, urun: Kitaplık, teslim: "10:05", oncelik: 1}
+  - {id: S05, urun: Sandalye, teslim: "10:05", oncelik: 1}
+  - {id: S06, urun: Masa, teslim: "10:20", oncelik: 2}
+  - {id: S07, urun: Raf, teslim: "10:10", oncelik: 1}
+  - {id: S08, urun: Kitaplık, teslim: "10:50", oncelik: 3}
+  - {id: S09, urun: Sandalye, teslim: "10:50", oncelik: 1}
+  - {id: S10, urun: Masa, teslim: "11:15", oncelik: 1}
+  - {id: S11, urun: Raf, teslim: "11:00", oncelik: 2}
+  - {id: S12, urun: Sandalye, teslim: "11:20", oncelik: 1}
+  - {id: S13, urun: Kitaplık, teslim: "11:45", oncelik: 2}
+  - {id: S14, urun: Masa, teslim: "12:00", oncelik: 1}
+  - {id: S15, urun: Sandalye, teslim: "12:00", oncelik: 3}
+  - {id: S16, urun: Raf, teslim: "12:00", oncelik: 1}
+  - {id: S17, urun: Masa, teslim: "12:20", oncelik: 1}
+  - {id: S18, urun: Kitaplık, teslim: "12:45", oncelik: 2}
+  - {id: S19, urun: Sandalye, teslim: "12:45", oncelik: 1}
+  - {id: S20, urun: Masa, teslim: "13:00", oncelik: 1}

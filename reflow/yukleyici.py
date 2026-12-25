@@ -21,7 +21,7 @@ def fabrika_yukle(yol: str | Path) -> Fabrika:
 
 
 def fabrika_olustur(veri: dict) -> Fabrika:
-    acilis = _saat(_al(veri, "acilis", "fabrika"), "acilis")
+    acilis = saat_coz(_al(veri, "acilis", "fabrika"), "acilis")
 
     makineler = []
     for m in _liste(veri, "makineler"):
@@ -53,7 +53,7 @@ def fabrika_olustur(veri: dict) -> Fabrika:
         urun = _al(s, "urun", kimlik)
         if urun not in urunler:
             raise FabrikaHatasi(f"{kimlik}: tanımsız ürün '{urun}'")
-        teslim = _saat(_al(s, "teslim", kimlik), f"{kimlik} teslim") - acilis
+        teslim = saat_coz(_al(s, "teslim", kimlik), f"{kimlik} teslim") - acilis
         if teslim <= 0:
             raise FabrikaHatasi(f"{kimlik}: teslim saati açılıştan sonra olmalı")
         oncelik = s.get("oncelik", 1)
@@ -84,7 +84,7 @@ def _pozitif(deger, nerede: str) -> float:
     return float(deger)
 
 
-def _saat(deger, nerede: str) -> int:
+def saat_coz(deger, nerede: str) -> int:
     # YAML tırnaksız 14:00 değerini 840 sayısına çevirir, bu yüzden metin şart.
     if not isinstance(deger, str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", deger):
         raise FabrikaHatasi(f'{nerede}: saat tırnak içinde "SS:DD" biçiminde olmalı')

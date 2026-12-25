@@ -73,3 +73,8 @@ def test_elle_hesaplanan_ornek():
     assert sonuc.geciken_siparisler == [s2]
     assert sonuc.agirlikli_gecikme == 30
     assert sonuc.toplam_sure == 70
+
+
+def test_arizasiz_gunde_gecikme_olmaz(sonuc):
+    """Örnek fabrikalarda gecikme varsa nedeni arıza olmalı, kötü veri değil."""
+    assert not sonuc.geciken_siparisler
