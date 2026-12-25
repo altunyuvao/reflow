@@ -1,3 +1,5 @@
+import { kisaAd, resim } from "./urunler.js";
+
 // Saat tarayıcıda akar; `durum.durak` anında yeni bir olay vardır ve sunucuya sorulur.
 const $ = (id) => document.getElementById(id);
 const oturum = crypto.randomUUID();
@@ -11,7 +13,11 @@ const SIMGELER = {
 };
 
 let fabrika, durum, zaman = 0, oynuyor = false, hiz = 6, mesgul = false, sonKare = 0;
-let sonrakiDegisim = 0, ayrinti = false, bozmaVar = false, bozulacak = null;
+let sonrakiDegisim = 0, ayrinti = false, bozulacak = null;
+let degisim = null; // son plan değişikliği: { duruslar, tasinan }
+let duraklama = 0; // değişen kutular fark edilsin diye saat kısa süre bekler
+let tur = null; // ilk açılış tanıtımı: { no, siparis, makineler, durak }
+let satirSayisi = 2;
 let kutular = new Map(), makineler = new Map(), siparisler = new Map();
 
 // --- yardımcılar ---
@@ -26,6 +32,8 @@ const dakika = (dk) => {
 const temiz = (metin) => String(metin).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const buyuk = (metin) => metin.charAt(0).toLocaleUpperCase("tr") + metin.slice(1);
 const renk = (urun) => `var(--urun-${fabrika.urunler.indexOf(urun) % 5})`;
+const siparisNo = (id) => id.replace(/\D/g, "").replace(/^0+/, "") || id;
+const siparisAdi = (id) => `${kisaAd(siparisler.get(id).urun)} ${siparisNo(id)}`;
 const icindeMi = (x) => x.bas <= zaman + AN && zaman + AN < x.bit;
 
 async function sor(yol, govde) {
@@ -57,9 +65,15 @@ async function sor(yol, govde) {
 
 function yeniDurum(gelen) {
   if (!gelen) return;
+  const once = durum?.oneri ? durum.oneri.once : durum?.isler;
   durum = gelen;
   zaman = durum.zaman;
   if (durum.bitti) oynuyor = false;
+  const duruslar = durum.duruslar.filter((d) => Math.abs(d.bas - zaman) < 0.001);
+  if (once && duruslar.length && !durum.oneri) {
+    degisim = { duruslar, tasinan: tasinanlar(once, durum.isler) };
+    duraklama = performance.now() + 1800;
+  }
   hepsiniCiz();
 }
 
@@ -68,7 +82,9 @@ async function yeniGun() {
   const gelen = await sor("gun", { fabrika: $("fabrika").value });
   if (!gelen) return;
   fabrika = gelen.fabrika;
-  bozmaVar = ayrinti = false;
+  durum = degisim = null;
+  ayrinti = false;
+  turuBitir();
   siparisler = new Map(fabrika.siparisler.map((s) => [s.id, s]));
   sahayiKur();
   yeniDurum(gelen.durum);
@@ -80,7 +96,9 @@ function sahayiKur() {
   saha.replaceChildren();
   kutular.clear();
   makineler.clear();
+  const grupBoyu = (a) => fabrika.makineler.filter((m) => m.asama === a).length;
   const asamalar = [...new Set(fabrika.makineler.map((m) => m.asama))].sort((a, b) => a - b);
+  saha.style.setProperty("--satir", satirSayisi = Math.max(...asamalar.map(grupBoyu)) > 2 ? 2 : 3);
   for (const asama of asamalar) {
     const grup = fabrika.makineler.filter((m) => m.asama === asama);
     const sutun = document.createElement("div");
@@ -111,59 +129,83 @@ function sahayiKur() {
   cikis.className = "asama cikis";
   cikis.innerHTML = `<h3>Hazır</h3><div class="raf" id="raf"><div><b></b><span></span></div></div>`;
   saha.append(cikis);
-  $("urunler").innerHTML = fabrika.urunler
+  saha.insertAdjacentHTML("beforeend", '<svg class="oklar" aria-hidden="true"></svg>');
+  // Kutudaki kısa ad ürünü ayırt etmeye yetmiyorsa renklerin anlamı da yazılır.
+  const yeterli = new Set(fabrika.urunler.map(kisaAd)).size === fabrika.urunler.length;
+  $("urunler").innerHTML = yeterli ? "" : fabrika.urunler
     .map((u) => `<li><i style="--renk:${renk(u)}"></i>${temiz(u)}</li>`).join("");
 }
 
 // Şu an bir makinede olan veya makine bekleyen parçalar
-function parcalar() {
+function parcalar(isler = durum.isler) {
   const acik = new Map();
-  for (const x of durum.isler) {
+  for (const x of isler) {
     if (x.bit <= zaman + AN) continue;
     const anahtar = `${x.siparis}/${siparisler.get(x.siparis).kollar[x.adim]}`;
     if (!acik.has(anahtar) || x.bas < acik.get(anahtar).bas) acik.set(anahtar, x);
   }
   // Sürekli akışta aynı sipariş birden çok makinede olabilir: her birinde bir kutu görünür.
   const cizilen = new Set(acik.values());
-  for (const x of durum.isler) {
+  for (const x of isler) {
     if (icindeMi(x) && !cizilen.has(x)) acik.set(`${x.siparis}/akis${x.adim}`, x);
   }
   return acik;
 }
 
+// İki plan arasında makinesi değişen parçalar
+function tasinanlar(once, sonra) {
+  const yeni = parcalar(sonra);
+  return [...parcalar(once)].flatMap(([anahtar, x]) => {
+    const y = yeni.get(anahtar);
+    if (!y || y.adim !== x.adim || y.makine === x.makine) return [];
+    return [{ anahtar, siparis: x.siparis, eski: x.makine, yeni: y.makine }];
+  });
+}
+
+const KUTU_EN = 108;
+
 function sahayiCiz() {
   const alan = $("saha").getBoundingClientRect();
   const yer = (el) => { const r = el.getBoundingClientRect(); return [r.left - alan.left, r.top - alan.top, r.width, r.height]; };
-  const acik = parcalar();
+  // Karar beklerken kutular yerinde durur; önerilen değişiklik oklarla gösterilir.
+  const isler = durum.oneri ? durum.oneri.once : durum.isler;
+  const tasinacak = durum.oneri ? tasinanlar(isler, durum.isler) : [];
+  const parlayan = new Set(tasinacak.map((t) => t.anahtar));
+  const tasinan = new Set(durum.oneri ? [] : degisim?.tasinan.map((t) => t.anahtar));
+  const acik = parcalar(isler);
   const kuyruklar = new Map([...makineler.keys()].map((k) => [k, []]));
   const hedefler = new Map();
 
   for (const m of makineler.values()) {
-    const durus = durum.duruslar.find((d) => d.makine === m.id && icindeMi(d));
-    const is = durum.isler.find((x) => x.makine === m.id && icindeMi(x));
-    const sirada = durum.isler.filter((x) => x.makine === m.id && x.bit > zaman + AN)
+    const onerilen = durum.oneri?.tur === "bakim" && durum.oneri.makine === m.id;
+    const durus = onerilen ? null : durum.duruslar.find((d) => d.makine === m.id && icindeMi(d));
+    const is = isler.find((x) => x.makine === m.id && icindeMi(x));
+    const sirada = isler.filter((x) => x.makine === m.id && x.bit > zaman + AN)
       .reduce((a, b) => (!a || b.bas < a.bas ? b : a), null);
     const risk = sirada?.risk ?? 0;
-    const onerilen = durum.oneri?.tur === "bakim" && durum.oneri.makine === m.id;
     let sinif = "", isik = "", soz = "Sırada iş yok";
     if (durus?.bakim) {
       [sinif, isik] = ["bakim", "sari"];
-      soz = onerilen ? "Bakım öneriliyor, kararını bekliyor" : `Bakımda, ${saat(durus.bit)} gibi hazır`;
+      soz = `Bakımda, bitiş ${saat(durus.bit)}`;
     } else if (durus) {
-      [sinif, isik, soz] = ["bozuk", "kirmizi", `Bozuk, ${saat(durus.bit)} gibi düzelir`];
+      [sinif, isik, soz] = ["bozuk", "kirmizi", `Bozuk, tamir ${saat(durus.bit)}`];
     } else if (is) {
       isik = "yesil";
-      const s = siparisler.get(is.siparis);
-      soz = `${s.id} ${s.urun}, bitiş ${saat(is.bit)}`;
+      soz = `Bitiş ${saat(is.bit)}`;
     } else if (sirada) {
-      soz = "Sıradaki işi bekliyor";
+      soz = "İş bekliyor";
     }
     if (!durus && risk >= 0.05) {
       isik = "sari";
-      soz = `Bozulabilir: risk %${Math.round(risk * 100)}`;
+      soz = `Bozulabilir (%${Math.round(risk * 100)})`;
+      if (onerilen) sinif = "bakim";
     }
     m.is = durus ? null : is;
-    m.dugme.className = `makine ${sinif}`;
+    if (tasinacak.some((t) => t.yeni === m.id)) sinif += " hedef";
+    const turNo = tur?.no === 2 ? tur.makineler.indexOf(m.id) + 1 : 0;
+    if (turNo) m.dugme.dataset.no = turNo;
+    else delete m.dugme.dataset.no;
+    m.dugme.className = `makine ${sinif}${turNo ? " yol" : ""}`;
     m.dugme.disabled = Boolean(durus || durum.oneri || durum.bitti);
     m.isik.className = `isik ${isik}`;
     m.soz.textContent = soz;
@@ -174,19 +216,21 @@ function sahayiCiz() {
     const m = makineler.get(x.makine);
     if (m.is === x) {
       const [sol, ust, en, boy] = yer(m.hazne);
-      hedefler.set(anahtar, [sol + en / 2 - 18, ust + boy / 2 - 14]);
+      hedefler.set(anahtar, [sol + en / 2 - KUTU_EN / 2, ust + boy / 2 - 15]);
     } else kuyruklar.get(x.makine).push([anahtar, x]);
   }
   for (const [kimlik, sira] of kuyruklar) {
     const m = makineler.get(kimlik);
     const [sol, ust, en] = yer(m.kuyruk);
-    const sutun = Math.max(2, Math.floor((en - 6) / 42));
-    const sigan = sira.length > sutun * 2 ? sutun * 2 - 1 : sutun * 2;
+    const sutun = Math.max(1, Math.floor((en - 6) / (KUTU_EN + 6)));
+    const sigan = sira.length > sutun * satirSayisi ? sutun * satirSayisi - 1 : sutun * satirSayisi;
     sira.sort((a, b) => a[1].bas - b[1].bas).forEach(([anahtar], i) => {
       const j = Math.min(i, sigan - 1);
-      hedefler.set(anahtar, [sol + 6 + (j % sutun) * 42, ust + 5 + Math.floor(j / sutun) * 28, i >= sigan]);
+      hedefler.set(anahtar, [
+        sol + 6 + (j % sutun) * (KUTU_EN + 6), ust + 5 + Math.floor(j / sutun) * 30, i >= sigan,
+      ]);
     });
-    m.fazla.textContent = sira.length > sigan ? `+${sira.length - sigan}` : "";
+    m.fazla.textContent = sira.length > sigan ? `+${sira.length - sigan} iş daha` : "";
   }
 
   const bitenler = fabrika.siparisler.filter((s) => bitisi(s.id) <= zaman + AN).length;
@@ -195,30 +239,91 @@ function sahayiCiz() {
     if (hedefler.has(anahtar)) continue;
     // Birleşen parça ana kutunun yanına, biten sipariş rafa gider.
     const ana = hedefler.get(`${anahtar.split("/")[0]}/0`);
-    hedefler.set(anahtar, ana ? [ana[0], ana[1], true] : [rs + re / 2 - 18, ru + rb / 2 - 12, true]);
+    hedefler.set(anahtar, ana ? [ana[0], ana[1], true] : [rs + re / 2 - KUTU_EN / 2, ru + rb / 2 - 12, true]);
+  }
+  if (tur?.durak) {
+    const [sol, ust, en, boy] = yer(tur.durak === "raf" ? $("raf") : makineler.get(tur.durak).hazne);
+    hedefler.set(tur.anahtar, [sol + en / 2 - KUTU_EN / 2, ust + boy / 2 - 15]);
   }
   for (const [anahtar, [x, y, gizli]] of hedefler) {
     let el = kutular.get(anahtar);
     if (!el) {
       const s = siparisler.get(anahtar.split("/")[0]);
       el = document.createElement("span");
-      el.textContent = s.id;
+      el.innerHTML = `${resim(s.urun)}${temiz(siparisAdi(s.id))}`;
       el.style.setProperty("--renk", renk(s.urun));
       kutular.set(anahtar, el);
       $("saha").append(el);
     }
     const kimlik = anahtar.split("/")[0];
-    el.className = `kutu${durum.gecikme[kimlik] ? " gec" : ""}${siparisler.get(kimlik).oncelik === 3 ? " acil" : ""}`;
+    el.className = [
+      "kutu",
+      gizli && "gizli",
+      !durum.oneri && durum.gecikme[kimlik] && "gec",
+      siparisler.get(kimlik).oncelik === 3 && "acil",
+      parlayan.has(anahtar) && "tasinacak",
+      tasinan.has(anahtar) && "tasindi",
+      tur?.no < 3 && tur.anahtar === anahtar && "izlenen",
+    ].filter(Boolean).join(" ");
     el.style.transform = `translate(${x}px, ${y}px)`;
     el.style.opacity = gizli ? 0 : 1;
   }
   $("raf").querySelector("b").textContent = bitenler;
   $("raf").querySelector("span").textContent = `/ ${fabrika.siparisler.length} sipariş`;
 
+  oklariCiz(tasinacak, yer);
+
   const gec = Object.keys(durum.gecikme).length;
+  if (durum.oneri) {
+    $("skor").innerHTML = tasinacak.length
+      ? "<b>Kararın bekleniyor.</b> Sarı oklar önerilen değişikliği gösteriyor."
+      : "<b>Kararın bekleniyor.</b> Bu planda hiçbir iş makine değiştirmiyor.";
+    return;
+  }
   $("skor").innerHTML = gec
-    ? `<b class="kotu">${gec} sipariş</b> ${durum.bitti ? "geç kaldı" : durum.oneri ? "bu planla gecikecek" : "gecikecek"}, ${fabrika.siparisler.length - gec} tanesi zamanında`
+    ? `<b class="kotu">${gec} sipariş</b> ${durum.bitti ? "geç kaldı" : "geç kalacak"}, ${fabrika.siparisler.length - gec} tanesi zamanında`
     : `<b class="iyi">${durum.bitti ? "Bütün siparişler zamanında bitti" : "Bütün siparişler yetişecek"}</b>`;
+}
+
+// Aynı iki makine arasındaki taşımalar tek okta toplanır.
+function yolaGore(tasinacak) {
+  const gruplar = new Map();
+  for (const t of tasinacak) {
+    const anahtar = `${t.eski}>${t.yeni}`;
+    gruplar.set(anahtar, [...(gruplar.get(anahtar) ?? []), t]);
+  }
+  const duran = durum.oneri?.makine; // önce olayın olduğu makineden çıkanlar
+  return [...gruplar.values()].sort(
+    (a, b) => (b[0].eski === duran) - (a[0].eski === duran) || b.length - a.length,
+  );
+}
+
+// Eğrinin başa yakın noktası: ters yöndeki okların yazıları üst üste binmez.
+const egride = (a, b, c, d, t = 0.3) =>
+  (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d;
+
+function oklariCiz(tasinacak, yer) {
+  const cizim = yolaGore(tasinacak).map((grup, i) => {
+    const [ax, ay, aw, ah] = yer(makineler.get(grup[0].eski).dugme);
+    const [bx, by, bw, bh] = yer(makineler.get(grup[0].yeni).dugme);
+    const pay = i * 9;
+    let yol, ox, oy;
+    if (Math.abs(ax - bx) < 10) {
+      const x = ax + aw - 6, y1 = ay + ah / 2 + pay, y2 = by + bh / 2 + pay;
+      yol = `M${x} ${y1} C${x + 34} ${y1} ${x + 34} ${y2} ${x + 8} ${y2}`;
+      [ox, oy] = [egride(x, x + 34, x + 34, x + 8), egride(y1, y1, y2, y2)];
+    } else {
+      const saga = bx > ax, x1 = saga ? ax + aw : ax, x2 = saga ? bx - 8 : bx + bw + 8;
+      const y1 = ay + ah / 2 + pay, y2 = by + bh / 2 + pay;
+      yol = `M${x1} ${y1} C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`;
+      const orta = (x1 + x2) / 2;
+      [ox, oy] = [egride(x1, orta, orta, x2), egride(y1, y1, y2, y2)];
+    }
+    return `<path class="ok" d="${yol}" marker-end="url(#uc)"/>
+      <rect x="${ox - 22}" y="${oy - 12}" width="44" height="24" rx="5"/><text x="${ox}" y="${oy + 5}">${grup.length} iş</text>`;
+  }).join("");
+  document.querySelector(".oklar").innerHTML = `<defs><marker id="uc" viewBox="0 0 10 10" refX="6" refY="5"
+    markerWidth="16" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffc21a"/></marker></defs>${cizim}`;
 }
 
 const bitisi = (id) => durum.isler.reduce((a, x) => (x.siparis === id ? Math.max(a, x.bit) : a), 0);
@@ -227,24 +332,19 @@ const bitisi = (id) => durum.isler.reduce((a, x) => (x.siparis === id ? Math.max
 function paneliCiz() {
   const p = $("panel");
   p.className = "panel";
+  if (tur) return turuCiz(p);
   if (durum.oneri) return kararCiz(p, durum.oneri);
   if (durum.bitti) return sonucCiz(p);
-  const basladi = zaman > 0 || oynuyor;
-  if (bozmaVar) {
-    const durus = durum.duruslar.filter(icindeMi);
-    p.innerHTML = `<h2>Yeni plan uygulanıyor</h2>
-      <p>${durus.length ? "Diğer makineler işleri sürdürüyor." : "Bütün makineler yeniden çalışıyor."} İstersen başka bir makineyi de boz.</p>
-      <p class="not">Gün bitince, ajanlar olmasaydı ne olacağını da göreceksin.</p>`;
+  if (degisim) return degisimiCiz(p);
+  if (zaman > 0 || oynuyor) {
+    p.innerHTML = `<h2>Şimdi bir makineyi boz</h2>
+      <p>Soldaki makinelerden birine tıkla. Ajanlar yeni bir plan önerecek, son kararı sen vereceksin.</p>`;
     return;
   }
-  p.innerHTML = `<h2>${basladi ? "Fabrika çalışıyor" : "Bir makine bozulursa siparişler yetişir mi?"}</h2>
-    ${basladi ? "" : "<p>Bu sanal bir fabrika. Renkli kutular siparişler; makineden makineye geçip soldan sağa ilerliyorlar.</p>"}
-    <ol class="adimlar">
-      <li class="${basladi ? "oldu" : ""}">Günü başlat</li>
-      <li>Sahada bir makineye tıkla ve onu boz</li>
-      <li>Yapay zekâ ajanlarının yeni planına sen karar ver</li>
-    </ol>
-    ${basladi ? "" : '<div class="eylem"><button class="dugme ana" type="button" data-is="basla">Günü başlat</button></div>'}`;
+  p.innerHTML = `<h2>Bir makine bozulursa siparişler yetişir mi?</h2>
+    <p>Günü başlat, bir makineyi boz ve ajanların nasıl toparladığını gör.</p>
+    <div class="eylem" style="margin-top:16px"><button class="dugme ana" type="button" data-is="basla">Günü başlat</button>
+    <button class="baglanti" type="button" data-is="tanit">Nasıl çalışır?</button></div>`;
 }
 
 const cubuklar = (liste) => {
@@ -252,48 +352,137 @@ const cubuklar = (liste) => {
   return `<div class="kiyas">${liste.map((x) => `<div class="${x.iyi ? "iyi" : ""}"><span>${temiz(x.ad)}</span>
     <b>${Math.round(x.puan)}</b><span class="cubuk" style="--en:${(x.puan / enCok) * 100}%"></span></div>`).join("")}</div>`;
 };
-const PUAN_NOTU = '<p class="not">Gecikme puanı: geciken dakikalar toplanır, acil siparişler 3 kat sayılır. Düşük olan iyi.</p>';
+const PUAN_NOTU = '<p class="not">Gecikme puanı: her siparişin geciken dakikası, önemli siparişte 2, acil siparişte 3 ile çarpılıp toplanır. Düşük olan iyi.</p>';
+const PLAN_ADLARI = {
+  "Takas": "Takaslarla en iyi plan",
+  "Teklifler": "İşleri paylaştır",
+  "Teklifler ve öne alma": "Paylaştır, bazılarını öne al",
+  "Tamiri bekle": "Bir şey yapma, tamiri bekle",
+  "Bakımsız devam": "Bakım yapmadan devam et",
+};
+
+function kacKat(oran) {
+  if (oran < 1.2) return "biraz artar";
+  return oran > 10 ? "10 katından fazla olur" : `yaklaşık ${oran.toFixed(1).replace(".0", "").replace(".", ",")} katı olur`;
+}
 
 function kararCiz(p, o) {
   p.classList.add("karar");
   const bakim = o.tur === "bakim";
   const ad = temiz(o.makineAdi);
-  const maddeler = o.tasinan.map((t) => `<b>${t.adet} iş</b> ${temiz(t.makine)} makinesine geçer`);
-  if (o.bekleyen) maddeler.push(`<b>${o.bekleyen} iş</b> ${ad} makinesinin ${bakim ? "bakımını" : "tamirini"} bekler`);
-  if (o.yeniSira) maddeler.push("Siparişlerin sırası yeniden düzenlenir");
-  const enCok = o.gecikecek[0];
-  const adlar = { "Takas": "Takaslarla en iyi plan", "Teklifler": "İşleri paylaştır", "Teklifler ve öne alma": "İşleri paylaştır, bazılarını öne al", "Tamiri bekle": "Hiçbir şey yapma, tamiri bekle", "Bakımı bekle": "Bakımı bekle", "Bakımsız devam": "Bakım yapmadan devam et" };
-  const liste = o.secenekler.map((x) => ({ ad: adlar[x.ad] ?? x.ad, puan: x.puan, iyi: x.ad === o.baslik }));
-  const yalnizBu = !bakim && o.secenekler.at(-1).ad === o.baslik;
-  p.innerHTML = `<h2>${bakim ? `${ad} bozulmak üzere olabilir` : `${ad} bozuldu`}</h2>
-    <p>${bakim
-      ? `Bakım ajanı sıradaki işte <b>%${Math.round(o.risk * 100)}</b> arıza riski görüyor ve şimdi ${dakika(o.sure)} bakım öneriyor.`
-      : `${dakika(o.sure)} çalışmayacak. Ajanlar konuştu ve şunu öneriyor:`}</p>
-    <ul class="maddeler">${maddeler.map((m) => `<li>${m}</li>`).join("")}</ul>
-    <p>Bu planla <b>${o.gecikecek.length} sipariş</b> daha geç biter, en çok ${dakika(enCok.dakika)}.</p>
-    ${liste.length > 1 ? cubuklar(liste) + PUAN_NOTU : ""}
-    <details class="gecikenler"><summary>Hangi siparişler gecikir?</summary><ul>${o.gecikecek
-      .map((g) => `<li><span>${g.siparis} ${temiz(g.urun)}${g.oncelik === 3 ? ", acil" : ""}</span><span>${dakika(g.dakika)}</span></li>`).join("")}</ul></details>
+  const gruplar = yolaGore(tasinanlar(o.once, durum.isler));
+  const oneriler = gruplar.slice(0, 3).map(
+    (g) => `<b>${g.length} iş</b> ${temiz(makineler.get(g[0].eski).ad)} → ${temiz(makineler.get(g[0].yeni).ad)}`,
+  );
+  const kalan = gruplar.slice(3).flat().length;
+  if (kalan) oneriler.push(`<b>${kalan} iş</b> daha makine değiştirir`);
+  if (o.bekleyen) oneriler.push(`<b>${o.bekleyen} iş</b> ${bakim ? "bakımın" : "tamirin"} bitmesini bekler`);
+  if (o.yeniSira) oneriler.push("Bazı siparişler öne alınır");
+
+  const gecikmeler = Object.values(durum.gecikme);
+  const bekle = o.secenekler.find((x) => x.ad === (bakim ? "Bakımsız devam" : "Tamiri bekle"));
+  const kiyas = bekle && bekle.ad !== o.baslik && durum.puan > 0
+    ? ` ${bakim ? "Bakım yapmazsak beklenen gecikme" : "Hiçbir şey yapmazsak gecikme"} ${kacKat(bekle.puan / durum.puan)}.` : "";
+  const liste = o.secenekler.map((x) => ({ ad: PLAN_ADLARI[x.ad] ?? x.ad, puan: x.puan, iyi: x.ad === o.baslik }));
+  const sonPlan = !bakim && o.secenekler.at(-1).ad === o.baslik;
+
+  p.innerHTML = `<h2>${bakim ? `${ad} bozulabilir` : `${ad} bozuldu`}</h2>
+    <dl class="uc">
+      <div><dt>Ne oldu?</dt><dd>${bakim
+        ? `Sıradaki işte bozulma ihtimali <b>%${Math.round(o.risk * 100)}</b>.`
+        : `Tamiri <b>${dakika(o.sure)}</b> sürecek.`}</dd></div>
+      <div><dt>Ajanların önerisi</dt><dd>${bakim ? `Şimdi ${dakika(o.sure)} bakım yapılsın.<br>` : ""}${oneriler.join("<br>")}</dd></div>
+      <div><dt>Sonucu</dt><dd><b>${gecikmeler.length} sipariş</b> geç kalır, en geci ${dakika(Math.max(...gecikmeler))}.${kiyas}</dd></div>
+    </dl>
     <div class="eylem">
       <button class="dugme ana" type="button" data-is="onay">${bakim ? "Bakımı yap" : "Bu planı uygula"}</button>
-      <button class="dugme" type="button" data-is="ret">${bakim ? "Bakım yapmadan devam et" : yalnizBu ? "İstemiyorum, tamiri bekle" : "Başka plan göster"}</button>
-    </div>`;
+      <button class="dugme" type="button" data-is="ret">${bakim ? "Bakım yapmadan devam et" : sonPlan ? "İstemiyorum, tamiri bekle" : "Başka plan göster"}</button>
+    </div>
+    <details class="ayrintilar"><summary>Ayrıntılar</summary>
+      ${liste.length > 1 ? cubuklar(liste) + PUAN_NOTU : ""}
+      <h3>Bu olay yüzünden gecikecekler</h3><ul class="gecikenler">${o.gecikecek
+        .map((g) => `<li><span>${temiz(siparisAdi(g.siparis))}${g.oncelik === 3 ? ", acil" : ""}</span><span>${dakika(g.dakika)}</span></li>`).join("")}</ul></details>`;
+}
+
+function degisimiCiz(p) {
+  const { duruslar, tasinan } = degisim;
+  const neden = duruslar.map((d) => `${temiz(makineler.get(d.makine).ad)} ${d.bakim ? "bakıma girdi" : "bozuldu"}.`);
+  const goster = tasinan.slice(0, 5);
+  p.innerHTML = `<h2>Ne değişti?</h2>
+    <p>${neden.join(" ")} ${tasinan.length
+      ? "Bu yüzden şu işler makine değiştirdi:" : "Hiçbir iş makine değiştirmedi, gerekenler bekliyor."}</p>
+    <ul class="degisen">${goster.map((t) => `<li><b>${temiz(siparisAdi(t.siparis))}</b>
+      <span>${temiz(makineler.get(t.eski).ad)} → ${temiz(makineler.get(t.yeni).ad)}</span></li>`).join("")}</ul>
+    ${tasinan.length > goster.length ? `<p class="not">ve ${tasinan.length - goster.length} iş daha</p>` : ""}
+    <p class="not">İstersen başka bir makineyi de bozabilirsin.</p>`;
 }
 
 function sonucCiz(p) {
   const gec = Object.keys(durum.gecikme).length, toplam = fabrika.siparisler.length;
   const fark = durum.tepkisiz - durum.puan;
-  p.innerHTML = `<h2>${gec ? `${toplam - gec} sipariş yetişti, ${gec} sipariş gecikti` : "Bütün siparişler yetişti"}</h2>
-    <p>${fark > 0.5 ? `Ajanlar gecikmeyi <b>%${Math.round((fark / durum.tepkisiz) * 100)}</b> azalttı.` : "Bugün ajanlar fark yaratmadı."} Aynı günü iki şekilde karşılaştırınca:</p>
-    ${cubuklar([{ ad: "Ajanlarla", puan: durum.puan, iyi: true }, { ad: "Ajanlar olmasaydı", puan: durum.tepkisiz }])}
-    ${PUAN_NOTU}
-    <div class="eylem" style="margin-top:16px"><button class="dugme ana" type="button" data-is="bastan">Yeni gün başlat</button></div>`;
+  p.innerHTML = `<h2>${gec ? `${toplam} siparişten ${toplam - gec} tanesi yetişti` : "Bütün siparişler yetişti"}</h2>
+    <p>${fark > 0.5
+      ? `Ajanlar gecikmeyi <b>%${Math.round((fark / durum.tepkisiz) * 100)}</b> azalttı.`
+      : "Bugün ajanlar fark yaratmadı."}</p>
+    <div class="eylem" style="margin-top:16px"><button class="dugme ana" type="button" data-is="bastan">Yeni gün</button></div>
+    <details class="ayrintilar"><summary>Ayrıntılar</summary>
+      ${cubuklar([{ ad: "Ajanlarla", puan: durum.puan, iyi: true }, { ad: "Aynı gün, ajanlar olmasaydı", puan: durum.tepkisiz }])}${PUAN_NOTU}</details>`;
+}
+
+// --- ilk açılış tanıtımı ---
+const TUR_ANAHTARI = "reflow-tanitim-goruldu";
+let turSayaci = 0;
+
+function turuBaslat() {
+  const siparis = fabrika.siparisler[0].id;
+  const yol = durum.isler.filter((x) => x.siparis === siparis).sort((a, b) => a.bas - b.bas);
+  tur = { no: 1, siparis, anahtar: `${siparis}/0`, makineler: [...new Set(yol.map((x) => x.makine))], durak: null };
+  turuGoster();
+}
+
+function turuGoster() {
+  document.body.classList.add("turda");
+  document.body.classList.toggle("tur-3", tur.no === 3);
+  clearInterval(turSayaci);
+  tur.durak = null;
+  if (tur.no === 2) {
+    const duraklar = [...tur.makineler, "raf"];
+    let i = 0;
+    tur.durak = duraklar[0];
+    turSayaci = setInterval(() => {
+      tur.durak = duraklar[++i % duraklar.length];
+      sahayiCiz();
+    }, 1500);
+  }
+  sahayiCiz();
+  paneliCiz();
+}
+
+function turuBitir() {
+  if (!tur) return;
+  clearInterval(turSayaci);
+  tur = null;
+  document.body.classList.remove("turda", "tur-3");
+  try { localStorage.setItem(TUR_ANAHTARI, "1"); } catch { /* kayıt kapalıysa tanıtım yine gösterilir */ }
+}
+
+function turuCiz(p) {
+  const s = siparisler.get(tur.siparis), ad = temiz(siparisAdi(s.id));
+  const metin = {
+    1: ["Bu bir sipariş", `Parlayan kutu <b>${ad}</b>. Müşteri onu en geç saat ${saat(s.teslim)} için istiyor. Bugün böyle ${fabrika.siparisler.length} sipariş var.`],
+    2: ["Makineden makineye ilerler", `${ad} sırayla <b>${tur.makineler.map((m) => temiz(makineler.get(m).ad)).join(", ")}</b> adımlarından geçer. Bitince Hazır bölümüne girer.`],
+    3: ["Peki bir makine bozulursa?", "Bir makineye tıklayıp onu bozacaksın. Ajanlar işleri yeniden dağıtan bir plan önerecek, uygulanıp uygulanmayacağına sen karar vereceksin."],
+  }[tur.no];
+  p.classList.add("karar");
+  p.innerHTML = `<p class="sayac">Tanıtım ${tur.no} / 3</p><h2>${metin[0]}</h2><p>${metin[1]}</p>
+    <div class="eylem" style="margin-top:16px"><button class="dugme ana" type="button" data-is="${tur.no < 3 ? "ileri" : "basla"}">${tur.no < 3 ? "İleri" : "Günü başlat"}</button>
+    ${tur.no < 3 ? '<button class="baglanti" type="button" data-is="gec">Tanıtımı geç</button>' : ""}</div>`;
 }
 
 // --- ajan konuşmaları ---
 function kim(ad) {
   if (makineler.has(ad)) return [makineler.get(ad).ad, "makine", "#d8e6e8"];
-  if (siparisler.has(ad)) return [`${ad} ${siparisler.get(ad).urun}`, "siparis", renk(siparisler.get(ad).urun)];
+  if (siparisler.has(ad)) return [siparisAdi(ad), "siparis", renk(siparisler.get(ad).urun)];
   if (ad === "Bakım ajanı") return [ad, "bakim", "#ffe08a"];
   if (ad === "Kullanıcı") return ["Sen", "sen", "#fff0c2"];
   return [ad, "koordinator", "#bfe3d0"];
@@ -306,7 +495,7 @@ function mesajlariCiz() {
   $("mesajlar").innerHTML = secilen.length
     ? secilen.map((m) => {
         const [ad, simge, fon] = kim(m.kimden);
-        let metin = m.metin.replace(/\b[A-Z]\d{1,2}\b/g, (k) => makineler.get(k)?.ad ?? k)
+        let metin = m.metin.replace(/\b[A-Z]\d{1,2}\b/g, (k) => makineler.get(k)?.ad ?? (siparisler.has(k) ? siparisAdi(k) : k))
           .replace("ağırlıklı gecikme", "gecikme puanı").replace("Takas:", "Takaslarla en iyi plan:").replace("Teklifler ve öne alma", "Paylaştır ve öne al").replace("Teklifler", "İşleri paylaştır");
         if (m.tur === "ONAY") metin = "Plan uygun, uygulayın.";
         if (m.tur === "RED") metin = "Bu planı istemiyorum.";
@@ -333,7 +522,7 @@ function siparisleriCiz() {
       return `<span class="${suren && icindeMi(suren) ? "suruyor" : sonra ? "" : "tamam"}" title="${temiz(a)}"></span>`;
     }).join("");
     return `<article class="fis${gec ? " gec" : ""}${bitti ? " bitti" : ""}" style="--renk:${renk(s.urun)}">
-      <div class="bas"><i></i>${s.id} ${temiz(s.urun)}${s.oncelik === 3 ? '<span class="acil">Acil</span>' : ""}</div>
+      <div class="bas"><i>${resim(s.urun)}</i>${temiz(s.urun)} ${siparisNo(s.id)}${s.oncelik === 3 ? '<span class="acil">Acil</span>' : ""}</div>
       <div class="yol">${yol}</div>
       <div class="soz">${soz}</div><div class="soz" style="color:var(--soluk);font-weight:400">Teslim ${saat(s.teslim)}</div></article>`;
   }).join("");
@@ -347,14 +536,14 @@ function takvimiCiz() {
   const satirlar = fabrika.makineler.map((m) => {
     const benim = (liste) => liste.filter((x) => x.makine === m.id);
     return `<div class="satir"><b>${temiz(m.ad)}</b>${[
-      ...benim(durum.isler).map((x) => blok(x, x.bas > zaman ? "plan" : "", x.siparis, `${x.siparis} ${siparisler.get(x.siparis).urun}, ${x.islem}`, `--renk:${renk(siparisler.get(x.siparis).urun)}`)),
-      ...benim(durum.yarim).map((x) => blok(x, "yarim", x.siparis, `${x.siparis} yarım kaldı`)),
+      ...benim(durum.isler).map((x) => blok(x, x.bas > zaman ? "plan" : "", siparisNo(x.siparis), `${siparisAdi(x.siparis)}, ${x.islem}`, `--renk:${renk(siparisler.get(x.siparis).urun)}`)),
+      ...benim(durum.yarim).map((x) => blok(x, "yarim", siparisNo(x.siparis), `${siparisAdi(x.siparis)} yarım kaldı`)),
       ...benim(durum.duruslar).map((x) => blok(x, x.bakim ? "bakimda" : "tamir", x.bakim ? "Bakım" : "Tamir", x.bakim ? "Bakım" : "Tamir")),
     ].join("")}</div>`;
   }).join("");
   const adim = son > 420 ? 60 : 30;
   const saatler = Array.from({ length: Math.floor(son / adim) + 1 }, (_, i) => `<span style="left:${yuzde(i * adim)}%">${saat(i * adim)}</span>`).join("");
-  $("takvim").innerHTML = `<p class="not" style="margin-bottom:12px">Koyu kutular yapılan, soluk kutular planlanan işler. Dikey çizgi şu an.</p>
+  $("takvim").innerHTML = `<p class="not" style="margin-bottom:12px">Sayılar sipariş numarası. Koyu kutular yapılan, soluk kutular planlanan işler. Dikey çizgi şu an.</p>
     <div class="cizelge"><div style="position:relative">${satirlar}<i class="simdi" style="bottom:0;left:${yuzde(Math.min(zaman, son))}%"></i></div><div class="saatler">${saatler}</div></div>`;
   $("takvim").dataset.son = son;
 }
@@ -390,7 +579,7 @@ function doluluguCiz() {
 async function kare(an) {
   const gecen = Math.min(0.25, (an - sonKare) / 1000);
   sonKare = an;
-  if (oynuyor && !mesgul && !durum.oneri) {
+  if (oynuyor && !mesgul && !durum.oneri && an >= duraklama) {
     zaman = Math.min(zaman + gecen * hiz, durum.durak);
     $("saat").textContent = saat(zaman);
     if (zaman >= durum.durak - AN) yeniDurum(await sor("ilerle", { zaman: durum.durak }));
@@ -401,6 +590,10 @@ async function kare(an) {
 }
 
 function oynat(deger) {
+  if (deger && tur) {
+    turuBitir();
+    sahayiCiz();
+  }
   oynuyor = deger;
   kumandayiCiz();
   if (!durum.oneri) paneliCiz();
@@ -418,7 +611,7 @@ $("boz").addEventListener("close", async () => {
   if ($("boz").returnValue === "boz") {
     const sure = +new FormData($("boz").querySelector("form")).get("sure");
     const gelen = await sor("boz", { makine, sure, zaman });
-    if (gelen) { bozmaVar = true; yeniDurum(gelen); }
+    yeniDurum(gelen);
   }
   $("boz").returnValue = "";
   if (devam && zaman >= 0 && !durum.bitti) oynat(true);
@@ -426,14 +619,17 @@ $("boz").addEventListener("close", async () => {
 
 async function karar(onay) {
   yeniDurum(await sor("karar", { onay }));
-  bozmaVar = true;
   if (!durum.oneri && !durum.bitti) oynat(true);
 }
 
 $("panel").addEventListener("click", (e) => {
   const is = e.target.closest("[data-is]")?.dataset.is;
   if (!is || mesgul) return;
-  ({ basla: () => oynat(true), onay: () => karar(true), ret: () => karar(false), bastan: yeniGun })[is]();
+  ({
+    basla: () => oynat(true), onay: () => karar(true), ret: () => karar(false), bastan: yeniGun, tanit: turuBaslat,
+    ileri: () => { tur.no += 1; turuGoster(); },
+    gec: () => { turuBitir(); hepsiniCiz(); },
+  })[is]();
 });
 $("oynat").addEventListener("click", () => oynat(!oynuyor));
 $("bastan").addEventListener("click", yeniGun);
@@ -458,4 +654,7 @@ new ResizeObserver(() => durum && sahayiCiz()).observe($("saha"));
 const liste = await (await fetch("api/fabrikalar")).json();
 $("fabrika").innerHTML = liste.map((f) => `<option value="${f.id}" ${f.id === "mobilya" ? "selected" : ""}>${temiz(f.ad)}</option>`).join("");
 await yeniGun();
+let goruldu = false;
+try { goruldu = Boolean(localStorage.getItem(TUR_ANAHTARI)); } catch { /* tanıtım gösterilir */ }
+if (durum && !goruldu) turuBaslat();
 requestAnimationFrame((an) => { sonKare = an; kare(an); });

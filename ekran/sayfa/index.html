@@ -33,21 +33,21 @@
       <ul id="urunler" class="urunler"></ul>
     </div>
     <div class="saha-kaydir"><div id="saha" class="saha"></div></div>
-    <ul class="lambalar">
-      <li><i class="isik yesil"></i>Çalışıyor</li>
-      <li><i class="isik sari"></i>Bakımda veya riskli</li>
-      <li><i class="isik kirmizi"></i>Bozuk</li>
-      <li><i class="isik"></i>İş bekliyor</li>
+    <ul class="lambalar" aria-label="İşaretlerin anlamı">
+      <li><i class="ornek"></i>Sipariş</li>
+      <li><i class="ornek gec"></i>Geç kalacak</li>
+      <li><i class="ornek acil"></i>Acil</li>
+      <li><i class="ornek serit"></i>Makinenin altında sırasını bekler</li>
     </ul>
   </section>
 
   <aside class="yan">
     <section id="panel" class="panel" aria-live="polite"></section>
-    <section class="sohbet">
-      <h2>Ajanlar ne konuştu?</h2>
+    <details class="sohbet">
+      <summary>Ajanların konuşması</summary>
       <ol id="mesajlar"></ol>
       <button id="ayrinti" class="baglanti" type="button" hidden></button>
-    </section>
+    </details>
   </aside>
 
   <section class="alt">

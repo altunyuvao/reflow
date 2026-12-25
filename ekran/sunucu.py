@@ -4,20 +4,31 @@ Tarayıcı saati kendi ilerletir ve yalnızca `durak` anında, yani yeni bir ola
 olduğunda sunucuya sorar. Her tarayıcı sekmesinin kendi günü vardır.
 """
 
-from collections import Counter, OrderedDict
+from collections import OrderedDict
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from reflow.ajanlar import Oneri, Tur
+from reflow.ajanlar import Tur
 from reflow.modeller import Fabrika, Urun
 from reflow.oturum import Oturum
+from reflow.simulasyon import Sonuc
 from reflow.yukleyici import fabrika_yukle
 
 KOK = Path(__file__).parent
-FABRIKALAR = {y.stem: y for y in sorted((KOK.parent / "fabrikalar").glob("*.yaml"))}
+KOLAYDAN_ZORA = ["mobilya", "tekstil", "gida", "otomobil", "bisiklet", "icecek"]
+FABRIKALAR = {
+    y.stem: y
+    for y in sorted(
+        (KOK.parent / "fabrikalar").glob("*.yaml"),
+        key=lambda y: (
+            KOLAYDAN_ZORA.index(y.stem) if y.stem in KOLAYDAN_ZORA else len(KOLAYDAN_ZORA),
+            y.stem,
+        ),
+    )
+}
 EN_COK_OTURUM = 50
 AYRINTI = {Tur.IS_DUYURUSU, Tur.TEKLIF, Tur.GECIKME_ETKISI, Tur.IS_ATANDI, Tur.ONE_ALMA_ISTEGI, Tur.TAKAS}
 
@@ -149,24 +160,28 @@ def _kollar(urun: Urun) -> list[int]:
     return kollar
 
 
+def _isler(o: Oturum, sonuc: Sonuc) -> list[dict]:
+    return [
+        {
+            "siparis": k.is_.siparis.id,
+            "adim": k.is_.adim_no,
+            "islem": k.is_.adim.islem,
+            "makine": k.makine.id,
+            "bas": k.baslangic,
+            "bit": k.bitis,
+            "risk": round(o.risk(k), 3),
+        }
+        for k in sonuc.kayitlar
+    ]
+
+
 def _durum(o: Oturum) -> dict:
     s = o.gosterilen
     return {
         "zaman": o.zaman,
         "durak": o.sonraki_durak,
         "bitti": o.bitti,
-        "isler": [
-            {
-                "siparis": k.is_.siparis.id,
-                "adim": k.is_.adim_no,
-                "islem": k.is_.adim.islem,
-                "makine": k.makine.id,
-                "bas": k.baslangic,
-                "bit": k.bitis,
-                "risk": round(o.risk(k), 3),
-            }
-            for k in s.kayitlar
-        ],
+        "isler": _isler(o, s),
         "yarim": [
             {"siparis": k.is_.siparis.id, "makine": k.makine.id, "bas": k.baslangic, "bit": k.bitis}
             for k in s.yarim_kalanlar
@@ -178,7 +193,7 @@ def _durum(o: Oturum) -> dict:
         "gecikme": {x.id: s.gecikme(x) for x in s.geciken_siparisler},
         "puan": s.agirlikli_gecikme,
         "bozulan": sorted({i.siparis.id for i in s.bozulanlar}),
-        "oneri": _oneri(o.fabrika, o.bekleyen) if o.bekleyen else None,
+        "oneri": _oneri(o) if o.bekleyen else None,
         "mesajlar": [
             {
                 "zaman": m.zaman,
@@ -194,22 +209,20 @@ def _durum(o: Oturum) -> dict:
     }
 
 
-def _oneri(f: Fabrika, oneri: Oneri) -> dict:
+def _oneri(o: Oturum) -> dict:
+    f, oneri = o.fabrika, o.bekleyen
     tur, makine_id, *_ = oneri.kimlik
     durus = next(d for d in reversed(oneri.tahmin.duruslar) if d.makine_id == makine_id)
-    adlar = {m.id: m.ad for m in f.makineler}
-    dagilim = Counter(oneri.plan.atamalar.values())
-    kalan = dagilim.pop(makine_id, 0)
     return {
         "tur": tur,
+        "once": _isler(o, o.sonuc),  # onaylanana kadar sahada geçerli plan görünür
         "makine": makine_id,
-        "makineAdi": adlar[makine_id],
+        "makineAdi": next(m.ad for m in f.makineler if m.id == makine_id),
         "baslik": oneri.baslik,
         "sure": durus.bitis - oneri.zaman,
         "bitis": durus.bitis,
         "risk": oneri.risk,
-        "tasinan": [{"makine": adlar[m], "adet": n} for m, n in dagilim.most_common()],
-        "bekleyen": kalan,
+        "bekleyen": list(oneri.plan.atamalar.values()).count(makine_id),
         "yeniSira": bool(oneri.plan.one_alinan),
         "gecikecek": [
             {"siparis": s.id, "urun": s.urun.ad, "oncelik": s.oncelik, "dakika": dk}
