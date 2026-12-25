@@ -1,7 +1,7 @@
-from itertools import pairwise
 from pathlib import Path
 
 import pytest
+from denetim import kurallari_denetle
 
 from reflow.simulasyon import Simulasyon
 from reflow.yukleyici import fabrika_olustur, fabrika_yukle
@@ -15,22 +15,8 @@ def sonuc(request):
     return Simulasyon(fabrika_yukle(request.param)).calistir()
 
 
-def test_her_adim_bir_kez_ve_sirayla_yapilir(sonuc):
-    for siparis in sonuc.fabrika.siparisler:
-        kayitlar = sorted(
-            (k for k in sonuc.kayitlar if k.is_.siparis == siparis), key=lambda k: k.baslangic
-        )
-        assert [k.is_.adim_no for k in kayitlar] == list(range(len(siparis.urun.adimlar)))
-        assert all(once.bitis <= sonra.baslangic for once, sonra in pairwise(kayitlar))
-
-
-def test_makine_yalnizca_yapabildigi_isi_tek_tek_yapar(sonuc):
-    for makine in sonuc.fabrika.makineler:
-        kayitlar = sorted(
-            (k for k in sonuc.kayitlar if k.makine == makine), key=lambda k: k.baslangic
-        )
-        assert all(makine.yapabilir_mi(k.is_.adim.islem) for k in kayitlar)
-        assert all(once.bitis <= sonra.baslangic for once, sonra in pairwise(kayitlar))
+def test_gunun_kurallari_bozulmaz(sonuc):
+    kurallari_denetle(sonuc)
 
 
 def test_ayni_fabrika_ayni_sonucu_verir(sonuc):
@@ -78,3 +64,4 @@ def test_elle_hesaplanan_ornek():
 def test_arizasiz_gunde_gecikme_olmaz(sonuc):
     """Örnek fabrikalarda gecikme varsa nedeni arıza olmalı, kötü veri değil."""
     assert not sonuc.geciken_siparisler
+    assert not sonuc.bozulanlar

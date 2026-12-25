@@ -1,0 +1,56 @@
+# Tekstil fabrikası: ürün değişince dikim ve ütü makineleri yeniden ayarlanır.
+# hazirlik: makine bir önceki işte başka ürün yaptıysa eklenen dakika
+# Diğer alanların açıklaması mobilya.yaml dosyasındadır.
+ad: Tekstil Fabrikası
+acilis: "08:00"
+
+makineler:
+  - {id: T1, ad: Kumaş kesim 1, islemler: {kesim: 1.0}, sensor: {tip: M, hava: 300, proses: 310, devir: 1450, tork: 48}, asinma: 90}
+  - {id: T2, ad: Kumaş kesim 2, islemler: {kesim: 1.0}, omur: 3500, asinma: 200}
+  - {id: T3, ad: Dikim 1, islemler: {dikim: 1.0}, hazirlik: {dikim: 8}, omur: 2500, asinma: 600}
+  - {id: T4, ad: Dikim 2, islemler: {dikim: 1.0}, hazirlik: {dikim: 8}, omur: 2500, asinma: 200}
+  - {id: T5, ad: Dikim 3, islemler: {dikim: 1.25}, hazirlik: {dikim: 8}, sensor: {tip: L, hava: 300, proses: 310, devir: 1450, tork: 52}, asinma: 100}
+  - {id: T6, ad: Ütü, islemler: {utu: 1.0}, hazirlik: {utu: 3}, omur: 4000, asinma: 300}
+
+urunler:
+  - ad: Tişört
+    adimlar:
+      - {islem: kesim, sure: 15}
+      - {islem: dikim, sure: 25}
+      - {islem: utu, sure: 6}
+  - ad: Gömlek
+    adimlar:
+      - {islem: kesim, sure: 20}
+      - {islem: dikim, sure: 40}
+      - {islem: utu, sure: 12}
+  - ad: Pantolon
+    adimlar:
+      - {islem: kesim, sure: 20}
+      - {islem: dikim, sure: 35}
+      - {islem: utu, sure: 10}
+
+siparisler:
+  - {id: S01, urun: Tişört, teslim: "09:05", oncelik: 1}
+  - {id: S02, urun: Tişört, teslim: "09:10", oncelik: 1}
+  - {id: S03, urun: Pantolon, teslim: "09:50", oncelik: 1}
+  - {id: S04, urun: Gömlek, teslim: "10:10", oncelik: 2}
+  - {id: S05, urun: Tişört, teslim: "10:10", oncelik: 1}
+  - {id: S06, urun: Gömlek, teslim: "10:30", oncelik: 1}
+  - {id: S07, urun: Pantolon, teslim: "10:50", oncelik: 1}
+  - {id: S08, urun: Pantolon, teslim: "10:55", oncelik: 1}
+  - {id: S09, urun: Tişört, teslim: "10:55", oncelik: 1}
+  - {id: S10, urun: Tişört, teslim: "11:00", oncelik: 1}
+  - {id: S11, urun: Gömlek, teslim: "11:30", oncelik: 1}
+  - {id: S12, urun: Pantolon, teslim: "12:00", oncelik: 1}
+  - {id: S13, urun: Tişört, teslim: "12:05", oncelik: 1}
+  - {id: S14, urun: Pantolon, teslim: "12:20", oncelik: 1}
+  - {id: S15, urun: Gömlek, teslim: "12:25", oncelik: 3}
+  - {id: S16, urun: Pantolon, teslim: "12:45", oncelik: 1}
+  - {id: S17, urun: Tişört, teslim: "12:50", oncelik: 2}
+  - {id: S18, urun: Tişört, teslim: "12:50", oncelik: 3}
+  - {id: S19, urun: Tişört, teslim: "13:00", oncelik: 3}
+  - {id: S20, urun: Gömlek, teslim: "13:15", oncelik: 2}
+  - {id: S21, urun: Pantolon, teslim: "13:25", oncelik: 1}
+  - {id: S22, urun: Gömlek, teslim: "13:40", oncelik: 1}
+  - {id: S23, urun: Pantolon, teslim: "13:40", oncelik: 3}
+  - {id: S24, urun: Pantolon, teslim: "14:25", oncelik: 1}

@@ -5,7 +5,18 @@ Modeller hangi sektörde olduğumuzu bilmez: bir makine yalnızca yapabildiği
 işlemlerle, bir ürün yalnızca geçmesi gereken adımlarla tanımlanır.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class Sensor:
+    """Arıza modelinin kullandığı ölçümler (AI4I 2020 sütunları)."""
+
+    tip: str  # L, M veya H: düşük, orta, yüksek kalite
+    hava: float  # K
+    proses: float  # K
+    devir: float  # dakikadaki devir
+    tork: float  # Nm
 
 
 @dataclass(frozen=True)
@@ -13,6 +24,12 @@ class Makine:
     id: str
     ad: str
     hizlar: dict[str, float]  # işlem adı -> hız (1.0 normal, 2.0 iki kat hızlı)
+    hazirlik: dict[str, float] = field(default_factory=dict)  # ürün değişince ayar süresi
+    sensor: Sensor | None = None
+    omur: float | None = None  # sensörü yoksa: arızalar arası ortalama çalışma dakikası
+    asinma: float = 0.0  # açılışta, son bakımdan beri çalışılan dakika
+    bakim_suresi: float = 15.0
+    tamir_suresi: float = 60.0
 
     def yapabilir_mi(self, islem: str) -> bool:
         return islem in self.hizlar
@@ -22,6 +39,7 @@ class Makine:
 class Adim:
     islem: str
     sure: float  # hızı 1.0 olan makinedeki süre
+    en_cok_bekleme: float | None = None  # önceki adımdan sonra; aşılırsa ürün bozulur
 
 
 @dataclass(frozen=True)
@@ -44,19 +62,30 @@ class Is:
 
     siparis: Siparis
     adim_no: int
+    deneme: int = 0  # ürün bozulup baştan yapılırsa artar
+    hazir: float = 0.0  # önceki adımın bittiği an
 
     @property
     def adim(self) -> Adim:
         return self.siparis.urun.adimlar[self.adim_no]
 
-    @property
-    def sonraki(self) -> "Is | None":
+    def sonraki(self, zaman: float) -> "Is | None":
         if self.adim_no + 1 < len(self.siparis.urun.adimlar):
-            return Is(self.siparis, self.adim_no + 1)
+            return Is(self.siparis, self.adim_no + 1, self.deneme, zaman)
         return None
+
+    def bozuldu_mu(self, zaman: float) -> bool:
+        sinir = self.adim.en_cok_bekleme
+        return self.adim_no > 0 and sinir is not None and zaman - self.hazir > sinir + 1e-9
 
     def sure(self, makine: Makine) -> float:
         return self.adim.sure / makine.hizlar[self.adim.islem]
+
+    def hazirlik(self, makine: Makine, son_urun: str | None) -> float:
+        """Makine en son başka bir ürün yaptıysa gereken ayar süresi."""
+        if son_urun in (None, self.siparis.urun.ad):
+            return 0.0
+        return makine.hazirlik.get(self.adim.islem, 0.0)
 
 
 @dataclass(frozen=True)

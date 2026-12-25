@@ -1,7 +1,6 @@
 """Atama kuralları: hazır bir iş hangi makineye gitsin?
 
 Kural sıradan bir fonksiyondur; simülasyon hangi kuralın kullanıldığını bilmez.
-Ajanlar da ileride aynı yere takılacak.
 """
 
 from __future__ import annotations
@@ -18,10 +17,10 @@ AtamaKurali = Callable[["Simulasyon", Is, list[Makine]], Makine]
 
 def en_erken_biten(sim: Simulasyon, is_: Is, adaylar: list[Makine]) -> Makine:
     """İşi, elindekilerin ardından en erken bitirecek makineyi seçer."""
-    return min(adaylar, key=lambda m: (sim.kalan_yuk(m) + is_.sure(m), m.id))
+    return min(adaylar, key=lambda m: (sim.yeni_is_bitisi(is_, m), m.id))
 
 
 def sabit_plan(ilk_plan: Sonuc) -> AtamaKurali:
     """Her işi, arızasız ilk planda yapıldığı makineye verir; arızaya tepki göstermez."""
-    makineler = {k.is_: k.makine for k in ilk_plan.kayitlar}
-    return lambda sim, is_, adaylar: makineler[is_]
+    makineler = {(k.is_.siparis.id, k.is_.adim_no): k.makine for k in ilk_plan.kayitlar}
+    return lambda sim, is_, adaylar: makineler[is_.siparis.id, is_.adim_no]

@@ -2,7 +2,9 @@
 
 python -m reflow fabrikalar/mobilya.yaml                       arızasız gün
 python -m reflow fabrikalar/mobilya.yaml --ariza M1 09:00 60   M1 saat 09:00'da 60 dk bozulur
-python -m reflow fabrikalar/mobilya.yaml --deney 500           500 rastgele senaryo
+python -m reflow fabrikalar/mobilya.yaml --deney 500           500 rastgele arıza senaryosu
+python -m reflow fabrikalar/mobilya.yaml --bakim-deneyi 500    bakım ajanının etkisi
+python -m reflow fabrikalar/mobilya.yaml --optimum 24          OR-Tools ile karşılaştırma
 
 Arıza bir siparişi geciktirecekse plan için onay istenir. --onayla sormadan onaylar,
 --konusma ajanların bütün mesajlarını gösterir.
@@ -13,7 +15,7 @@ import sys
 
 from .ajanlar import Mesaj, Oneri
 from .arizalar import Ariza
-from .karsilastirma import Karsilastirma, deney, karsilastir
+from .karsilastirma import GunOzeti, Karsilastirma, bakim_deneyi, deney, karsilastir
 from .modeller import Fabrika
 from .simulasyon import Simulasyon, Sonuc
 from .yukleyici import FabrikaHatasi, fabrika_yukle, saat_coz
@@ -80,6 +82,47 @@ def deney_raporu(gecikmeler: list[tuple[float, float, float]]) -> str:
     return "\n".join(satirlar)
 
 
+def bakim_raporu(gunler: list[tuple[GunOzeti, GunOzeti]]) -> str:
+    def ortalama(alan):
+        return [sum(getattr(g[i], alan) for g in gunler) / len(gunler) for i in (0, 1)]
+
+    satirlar = [
+        f"{len(gunler)} rastgele gün, makineler aşınınca bozuluyor",
+        f"{'Gün başına ortalama':<22}{'Bakım ajanı yok':>17}{'Bakım ajanı var':>17}",
+    ]
+    for ad, alan, bicim in (
+        ("Ağırlıklı gecikme", "gecikme", ".0f"), ("Arıza", "ariza", ".2f"), ("Bakım", "bakim", ".2f")
+    ):
+        yok, var = ortalama(alan)
+        satirlar.append(f"{ad:<22}{yok:>17{bicim}}{var:>17{bicim}}")
+    kiyas = _kiyas("bakımsız güne", [(a.gecikme, b.gecikme) for a, b in gunler])
+    return "\n".join([*satirlar, "", kiyas])
+
+
+def optimum_raporu(ozetler: list) -> str:
+    adet = len(ozetler)
+    kural, ajan, cozum, sinir, sure = (
+        sum(sutun) / adet
+        for sutun in zip(
+            *((o.kural, o.ajan, o.cozum.gecikme, o.cozum.alt_sinir, o.ajan_suresi) for o in ozetler)
+        )
+    )
+    return "\n".join(
+        [
+            f"{adet} rastgele senaryo, her birinde 1 arıza",
+            "Ortalama ağırlıklı gecikme",
+            f"  Basit kural          {kural:.1f}",
+            f"  Ajanlar              {ajan:.1f}   (ortalama {sure:.2f} sn)",
+            f"  OR-Tools             {cozum:.1f}",
+            f"  Kanıtlı alt sınır    {sinir:.1f}",
+            "",
+            f"OR-Tools {sum(o.cozum.kanitlandi for o in ozetler)} senaryoda en iyi planı kanıtladı.",
+            f"Ajanlar {sum(o.ajan <= o.cozum.gecikme + 0.5 for o in ozetler)} senaryoda "
+            "OR-Tools ile aynı sonuca ulaştı.",
+        ]
+    )
+
+
 def _kiyas(ad: str, ciftler: list[tuple[float, float]]) -> str:
     # Kayan nokta farkları kazanç veya kayıp sayılmasın.
     iyi = sum(ajan < diger - 1e-6 for diger, ajan in ciftler)
@@ -130,15 +173,24 @@ def main() -> int:
     secim.add_argument("--deney", type=int, metavar="ADET", help="rastgele arıza senaryoları dene")
     ayristirici.add_argument("--onayla", action="store_true", help="planları sormadan onayla")
     ayristirici.add_argument("--konusma", action="store_true", help="ajan mesajlarını göster")
+    secim.add_argument("--bakim-deneyi", type=int, metavar="ADET", help="bakım ajanını ölç")
+    secim.add_argument("--optimum", type=int, metavar="ADET", help="OR-Tools ile karşılaştır")
     secenekler = ayristirici.parse_args()
-    if secenekler.deney is not None and secenekler.deney < 1:
-        ayristirici.error("--deney en az 1 olmalı")
+    for adet in (secenekler.deney, secenekler.bakim_deneyi, secenekler.optimum):
+        if adet is not None and adet < 1:
+            ayristirici.error("senaryo sayısı en az 1 olmalı")
 
     try:
         fabrika = fabrika_yukle(secenekler.fabrika)
         baslik = f"{fabrika.ad}: {len(fabrika.makineler)} makine, {len(fabrika.siparisler)} sipariş\n"
         if secenekler.deney:
             metin = deney_raporu(deney(fabrika, secenekler.deney))
+        elif secenekler.bakim_deneyi:
+            metin = bakim_raporu(bakim_deneyi(fabrika, secenekler.bakim_deneyi))
+        elif secenekler.optimum:
+            from .optimum import optimum_deneyi  # OR-Tools yalnızca burada gerekir
+
+            metin = optimum_raporu(optimum_deneyi(fabrika, secenekler.optimum))
         elif secenekler.ariza:
             arizalar = [_ariza_coz(fabrika, a) for a in secenekler.ariza]
             onay = (lambda oneri: True) if secenekler.onayla else _kullaniciya_sor
@@ -148,6 +200,9 @@ def main() -> int:
                 metin = f"{konusma_raporu(fabrika, k.mesajlar)}\n\n{metin}"
         else:
             metin = rapor(Simulasyon(fabrika).calistir())
+    except ImportError:
+        print('Hata: OR-Tools kurulu değil: pip install -e ".[olcum]"', file=sys.stderr)
+        return 1
     except (FabrikaHatasi, ValueError, OSError) as hata:
         print(f"Hata: {hata}", file=sys.stderr)
         return 1

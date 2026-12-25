@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Protocol
 
 import simpy
@@ -10,15 +11,33 @@ from .arizalar import Ariza
 from .modeller import Fabrika, Is, Makine, Siparis
 from .planlama import AtamaKurali, en_erken_biten
 
+# Aynı dakikadaki olaylar hep bu sırayla işlenir: önce işler biter (SimPy'nin
+# normal önceliği 1), sonra dağıtılır, sonra arıza olur, en son yeni iş başlar.
+# Böylece bir fotoğraftan sürdürülen gün, asıl günle aynı sonucu verir.
+DAGITIM, ARIZA, BASLAMA = 2, 3, 4
+
+EN_COK_DENEME = 50  # hiç yetişemeyen bir ürün simülasyonu sonsuza kadar sürdürmesin
+
 
 @dataclass(frozen=True)
 class Kayit:
-    """Bir işin bir makinede geçirdiği zaman aralığı."""
+    """Bir işin bir makinede geçirdiği zaman aralığı. Hazırlık baştadır ve dahildir."""
 
     is_: Is
     makine: Makine
     baslangic: float
     bitis: float
+    hazirlik: float = 0.0
+
+
+@dataclass(frozen=True)
+class Durus:
+    """Makinenin çalışmadığı aralık: arıza sonrası tamir veya planlı bakım."""
+
+    makine_id: str
+    baslangic: float
+    bitis: float
+    bakim: bool = False
 
 
 @dataclass(frozen=True)
@@ -26,9 +45,19 @@ class Sonuc:
     fabrika: Fabrika
     kayitlar: tuple[Kayit, ...]  # tamamlanan işler
     yarim_kalanlar: tuple[Kayit, ...] = ()  # arıza yüzünden boşa giden çalışma
+    duruslar: tuple[Durus, ...] = ()
+    bozulanlar: tuple[Is, ...] = ()  # çok bekleyip baştan yapılan ürünler
+
+    @cached_property
+    def _bitisler(self) -> dict[str, float]:
+        bitisler: dict[str, float] = {}
+        for k in self.kayitlar:
+            kimlik = k.is_.siparis.id
+            bitisler[kimlik] = max(k.bitis, bitisler.get(kimlik, 0.0))
+        return bitisler
 
     def bitis(self, siparis: Siparis) -> float:
-        return max(k.bitis for k in self.kayitlar if k.is_.siparis == siparis)
+        return self._bitisler[siparis.id]
 
     def gecikme(self, siparis: Siparis) -> float:
         return max(0.0, self.bitis(siparis) - siparis.teslim)
@@ -37,7 +66,7 @@ class Sonuc:
     def geciken_siparisler(self) -> list[Siparis]:
         return [s for s in self.fabrika.siparisler if self.gecikme(s) > 0]
 
-    @property
+    @cached_property
     def agirlikli_gecikme(self) -> float:
         """Ana başarı ölçüsü: gecikme dakikası x öncelik. Düşük olan iyidir."""
         return sum(self.gecikme(s) * s.oncelik for s in self.fabrika.siparisler)
@@ -47,7 +76,7 @@ class Sonuc:
         return max(k.bitis for k in self.kayitlar)
 
     def doluluk(self, makine: Makine) -> float:
-        calisma = sum(k.bitis - k.baslangic for k in self.kayitlar if k.makine == makine)
+        calisma = sum(k.bitis - k.baslangic for k in self.kayitlar if k.makine.id == makine.id)
         return calisma / self.toplam_sure
 
 
@@ -58,6 +87,8 @@ class MakineDurumu:
     baslangic: float
     mesgul_bitis: float
     tamir_bitis: float
+    asinma: float
+    son_urun: str | None
 
 
 @dataclass(frozen=True)
@@ -68,22 +99,28 @@ class Durum:
     makineler: Mapping[str, MakineDurumu]
     kayitlar: tuple[Kayit, ...]
     yarim_kalanlar: tuple[Kayit, ...]
+    duruslar: tuple[Durus, ...]
+    bozulanlar: tuple[Is, ...]
     one_alinan: frozenset[str]  # bütün kuyruklarda öne geçen siparişler
     dagitilacak: tuple[Is, ...] = ()  # henüz makinesi seçilmemiş işler
 
 
 @dataclass(frozen=True)
 class Plan:
-    """Arızadan etkilenen işlerin yeni makineleri ve öne alınan siparişler."""
+    """Etkilenen işlerin yeni makineleri ve öne alınan siparişler."""
 
     atamalar: Mapping[Is, str]
     one_alinan: frozenset[str]
 
 
-class ArizaYoneticisi(Protocol):
+class Yonetici(Protocol):
     def arizayi_yonet(
         self, ariza: Ariza, once: Durum, sonra: Durum, etkilenen: tuple[Is, ...]
     ) -> Plan: ...
+
+    def riskli_mi(self, makine: Makine, asinma: float, sure: float) -> bool: ...
+
+    def bakimi_degerlendir(self, makine: Makine, siradaki: Is, once: Durum) -> Plan | None: ...
 
 
 @dataclass
@@ -92,36 +129,50 @@ class _Istasyon:
 
     makine: Makine
     uyandir: simpy.Event
+    asinma: float
     kuyruk: list[Is] = field(default_factory=list)
     aktif: Is | None = None
     baslangic: float = 0.0
     mesgul_bitis: float = 0.0
     tamir_bitis: float = 0.0
+    son_urun: str | None = None
     surec: simpy.Process | None = None
 
 
 class Simulasyon:
+    """
+    arizalar: belirli anlarda olacak arızalar.
+    omurler:  makine id -> aşınma bu dakikaya ulaşınca makine bozulur. Yönetici bunu
+              bilmez; tamir veya bakım yapılan makine o gün aşınmadan bozulmaz.
+    durum:    verilirse gün baştan değil, bu fotoğraftan sürer.
+    """
+
     def __init__(
         self,
         fabrika: Fabrika,
         atama: AtamaKurali = en_erken_biten,
         arizalar: Iterable[Ariza] = (),
-        yonetici: ArizaYoneticisi | None = None,
+        yonetici: Yonetici | None = None,
         durum: Durum | None = None,
+        omurler: Mapping[str, float] | None = None,
     ):
         self.fabrika = fabrika
         self.env = simpy.Environment(durum.zaman if durum else 0.0)
         self._atama = atama
         self._arizalar = tuple(arizalar)
         self._yonetici = yonetici
+        self._omurler = dict(omurler or {})
         self._kayitlar = list(durum.kayitlar) if durum else []
         self._yarim_kalanlar = list(durum.yarim_kalanlar) if durum else []
+        self._duruslar = list(durum.duruslar) if durum else []
+        self._bozulanlar = list(durum.bozulanlar) if durum else []
+        self._hazirlar: list[Is] = []  # bu dakikada biten işlerin sonraki adımları
         self._one_alinan = durum.one_alinan if durum else frozenset()
         self._dagitilacak = (
             durum.dagitilacak if durum else tuple(Is(s, 0) for s in fabrika.siparisler)
         )
         self._istasyonlar = {
-            m.id: _Istasyon(m, self.env.event()) for m in fabrika.makineler
+            m.id: _Istasyon(m, self.env.event(), m.asinma) for m in fabrika.makineler
         }
         if durum:
             for kimlik, m in durum.makineler.items():
@@ -131,6 +182,8 @@ class Simulasyon:
                 istasyon.baslangic = m.baslangic
                 istasyon.mesgul_bitis = m.mesgul_bitis
                 istasyon.tamir_bitis = m.tamir_bitis
+                istasyon.asinma = m.asinma
+                istasyon.son_urun = m.son_urun
         for ariza in self._arizalar:
             if ariza.makine_id not in self._istasyonlar:
                 raise ValueError(f"Arıza için tanımsız makine: {ariza.makine_id}")
@@ -144,27 +197,56 @@ class Simulasyon:
             if ariza.baslangic >= self.env.now:
                 self.env.process(self._ariza_sureci(ariza))
         self.env.run()
-        return Sonuc(self.fabrika, tuple(self._kayitlar), tuple(self._yarim_kalanlar))
+        return Sonuc(
+            self.fabrika,
+            tuple(self._kayitlar),
+            tuple(self._yarim_kalanlar),
+            tuple(self._duruslar),
+            tuple(self._bozulanlar),
+        )
 
     def durum(self) -> Durum:
         return Durum(
             self.env.now,
             {
                 kimlik: MakineDurumu(
-                    tuple(i.kuyruk), i.aktif, i.baslangic, i.mesgul_bitis, i.tamir_bitis
+                    tuple(i.kuyruk), i.aktif, i.baslangic, i.mesgul_bitis, i.tamir_bitis,
+                    i.asinma, i.son_urun,
                 )
                 for kimlik, i in self._istasyonlar.items()
             },
             tuple(self._kayitlar),
             tuple(self._yarim_kalanlar),
+            tuple(self._duruslar),
+            tuple(self._bozulanlar),
             self._one_alinan,
+            tuple(self._hazirlar),
         )
 
-    def kalan_yuk(self, makine: Makine) -> float:
-        """Makine yeni bir işe kaç dakika sonra başlayabilir? Tamir süresi dahildir."""
+    def yeni_is_bitisi(self, is_: Is, makine: Makine) -> float:
+        """İş bu makinenin kuyruğunun sonuna eklenirse kaç dakika sonra biter?"""
         istasyon = self._istasyonlar[makine.id]
         bosalma = max(istasyon.mesgul_bitis, istasyon.tamir_bitis, self.env.now)
-        return bosalma - self.env.now + sum(i.sure(makine) for i in istasyon.kuyruk)
+        sirali = sorted(istasyon.kuyruk, key=self._sira)
+        return bosalma - self.env.now + art_arda_sure(makine, [*sirali, is_], istasyon.son_urun)
+
+    # --- işlerin akışı ---
+
+    def _sira_bekle(self, asama: int) -> simpy.Event:
+        """Bu dakikanın verilen aşamasında tetiklenen olay."""
+        olay = simpy.Event(self.env)
+        olay._ok, olay._value = True, None
+        self.env.schedule(olay, priority=asama)
+        return olay
+
+    def _hazir_oldu(self, is_: Is) -> None:
+        self._hazirlar.append(is_)
+        if len(self._hazirlar) == 1:
+            self._sira_bekle(DAGITIM).callbacks.append(self._hazirlari_dagit)
+
+    def _hazirlari_dagit(self, _olay: simpy.Event) -> None:
+        isler, self._hazirlar = self._hazirlar, []
+        self._dagit(isler)
 
     def _dagit(self, isler: Iterable[Is]) -> None:
         for is_ in sorted(isler, key=self._sira):
@@ -185,36 +267,83 @@ class Simulasyon:
             try:
                 if istasyon.tamir_bitis > self.env.now:
                     yield self.env.timeout(istasyon.tamir_bitis - self.env.now)
-                elif not istasyon.aktif and not istasyon.kuyruk:
+                elif istasyon.aktif:  # kayıtlı bir durumdan devam ediyoruz
+                    yield from self._isi_bitir(istasyon)
+                elif not istasyon.kuyruk:
                     istasyon.uyandir = self.env.event()
                     yield istasyon.uyandir
                 else:
-                    yield from self._isi_yap(istasyon)
+                    yield self._sira_bekle(BASLAMA)
+                    if istasyon.kuyruk and self._siradakini_baslat(istasyon):
+                        yield from self._isi_bitir(istasyon)
             except simpy.Interrupt:
-                pass  # arıza: durum _ariza_sureci içinde güncellendi, başa dön
+                pass  # arıza: durum _bozul içinde güncellendi, başa dön
 
-    def _isi_yap(self, istasyon: _Istasyon):
-        if not istasyon.aktif:  # doluysa kayıtlı bir durumdan devam ediyoruz
-            istasyon.aktif = min(istasyon.kuyruk, key=self._sira)
-            istasyon.kuyruk.remove(istasyon.aktif)
-            istasyon.baslangic = self.env.now
-            istasyon.mesgul_bitis = self.env.now + istasyon.aktif.sure(istasyon.makine)
-        is_ = istasyon.aktif
+    def _siradakini_baslat(self, istasyon: _Istasyon) -> bool:
+        """İşi başlatır. Ürün bozulmuşsa veya bakıma girilirse False döner."""
+        makine = istasyon.makine
+        is_ = min(istasyon.kuyruk, key=self._sira)
+        if is_.bozuldu_mu(self.env.now):
+            istasyon.kuyruk.remove(is_)
+            self._bastan_yap(is_)
+            return False
+
+        sure = is_.sure(makine)
+        if self._yonetici and self._yonetici.riskli_mi(makine, istasyon.asinma, sure):
+            plan = self._yonetici.bakimi_degerlendir(makine, is_, self.durum())
+            if plan:
+                istasyon.kuyruk = []
+                self._durdur(istasyon, makine.bakim_suresi, bakim=True)
+                self._uygula(plan)
+                return False
+
+        istasyon.kuyruk.remove(is_)
+        hazirlik = is_.hazirlik(makine, istasyon.son_urun)
+        istasyon.aktif = is_
+        istasyon.son_urun = is_.siparis.urun.ad
+        istasyon.baslangic = self.env.now
+        istasyon.mesgul_bitis = self.env.now + hazirlik + sure
+        omur = self._omurler.get(makine.id)
+        if omur is not None and istasyon.asinma + sure > omur:
+            kalan = hazirlik + max(0.0, omur - istasyon.asinma)
+            self.env.process(self._asinma_arizasi(istasyon, is_, kalan))
+        return True
+
+    def _isi_bitir(self, istasyon: _Istasyon):
+        is_, makine = istasyon.aktif, istasyon.makine
         yield self.env.timeout(istasyon.mesgul_bitis - self.env.now)
         istasyon.aktif = None
-        self._kayitlar.append(Kayit(is_, istasyon.makine, istasyon.baslangic, self.env.now))
-        if is_.sonraki:
-            self._dagit([is_.sonraki])
+        istasyon.asinma += is_.sure(makine)
+        hazirlik = max(0.0, istasyon.mesgul_bitis - istasyon.baslangic - is_.sure(makine))
+        self._kayitlar.append(Kayit(is_, makine, istasyon.baslangic, self.env.now, hazirlik))
+        siradaki = is_.sonraki(self.env.now)
+        if siradaki:
+            self._hazir_oldu(siradaki)
+
+    def _bastan_yap(self, is_: Is) -> None:
+        if is_.deneme >= EN_COK_DENEME:
+            raise RuntimeError(f"{is_.siparis.id} sürekli bozuluyor, bekleme sınırı çok kısa")
+        self._bozulanlar.append(is_)
+        self._hazir_oldu(Is(is_.siparis, 0, is_.deneme + 1, self.env.now))
+
+    # --- arıza ve bakım ---
 
     def _ariza_sureci(self, ariza: Ariza):
-        yield self.env.timeout(ariza.baslangic)
-        yield self.env.timeout(0)  # tam bu anda biten iş önce tamamlansın
+        yield self.env.timeout(ariza.baslangic - self.env.now)
+        yield self._sira_bekle(ARIZA)
+        self._bozul(ariza)
 
+    def _asinma_arizasi(self, istasyon: _Istasyon, is_: Is, kalan: float):
+        baslangic = istasyon.baslangic
+        yield self.env.timeout(kalan)
+        yield self._sira_bekle(ARIZA)
+        # Bu arada başka bir arıza olduysa makine zaten tamir edilmiştir.
+        if istasyon.aktif is is_ and istasyon.baslangic == baslangic:
+            self._bozul(Ariza(istasyon.makine.id, self.env.now, istasyon.makine.tamir_suresi))
+
+    def _bozul(self, ariza: Ariza) -> None:
         once = self.durum()
         istasyon = self._istasyonlar[ariza.makine_id]
-        # Tamirdeki makine yeniden bozulursa geç biten tamir geçerli olur.
-        istasyon.tamir_bitis = max(istasyon.tamir_bitis, self.env.now + ariza.sure)
-
         etkilenen, istasyon.kuyruk = istasyon.kuyruk, []
         if istasyon.aktif:
             etkilenen.append(istasyon.aktif)  # yarım kalan iş baştan yapılacak
@@ -224,19 +353,42 @@ class Simulasyon:
                 )
             istasyon.aktif = None
             istasyon.mesgul_bitis = self.env.now
+        self._durdur(istasyon, ariza.sure, bakim=False)
         istasyon.surec.interrupt()
 
         if self._yonetici is None:
             self._dagit(etkilenen)
             return
         etkilenen.sort(key=self._sira)
-        plan = self._yonetici.arizayi_yonet(ariza, once, self.durum(), tuple(etkilenen))
+        self._uygula(
+            self._yonetici.arizayi_yonet(ariza, once, self.durum(), tuple(etkilenen))
+        )
+
+    def _durdur(self, istasyon: _Istasyon, sure: float, bakim: bool) -> None:
+        # Tamirdeki makine yeniden bozulursa geç biten tamir geçerli olur.
+        istasyon.tamir_bitis = max(istasyon.tamir_bitis, self.env.now + sure)
+        istasyon.asinma = 0.0
+        self._omurler.pop(istasyon.makine.id, None)
+        self._duruslar.append(
+            Durus(istasyon.makine.id, self.env.now, istasyon.tamir_bitis, bakim)
+        )
+
+    def _uygula(self, plan: Plan) -> None:
         self._one_alinan = plan.one_alinan
-        for is_ in etkilenen:
-            self._kuyruga_koy(is_, plan.atamalar[is_])
+        for is_, makine_id in plan.atamalar.items():
+            self._kuyruga_koy(is_, makine_id)
 
 
 def sira_anahtari(is_: Is, one_alinan: frozenset[str]) -> tuple:
     """Öne alınanlar başta, sonra teslimi yakın olan, eşitlikte acil olan."""
     s = is_.siparis
     return (s.id not in one_alinan, s.teslim, -s.oncelik, s.id)
+
+
+def art_arda_sure(makine: Makine, isler: Iterable[Is], son_urun: str | None) -> float:
+    """İşler bu sırayla yapılırsa hazırlıklar dahil toplam dakika."""
+    toplam = 0.0
+    for is_ in isler:
+        toplam += is_.hazirlik(makine, son_urun) + is_.sure(makine)
+        son_urun = is_.siparis.urun.ad
+    return toplam

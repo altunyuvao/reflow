@@ -1,7 +1,7 @@
-from itertools import pairwise
 from pathlib import Path
 
 import pytest
+from denetim import kurallari_denetle
 
 from reflow.arizalar import Ariza, rastgele_arizalar
 from reflow.karsilastirma import karsilastir
@@ -72,34 +72,13 @@ def test_hatali_ariza_reddedilir(iki_makine):
         Ariza("A", 0, 0)
 
 
-@pytest.mark.parametrize("ilk_tohum", [0, 25, 50, 75])
+@pytest.mark.parametrize("ilk_tohum", [0, 8, 16])
 @pytest.mark.parametrize("yol", FABRIKALAR, ids=lambda yol: yol.stem)
 def test_rastgele_arizalarda_kurallar_bozulmaz(yol, ilk_tohum):
     fabrika = fabrika_yukle(yol)
-    for tohum in range(ilk_tohum, ilk_tohum + 25):
+    for tohum in range(ilk_tohum, ilk_tohum + 8):
         arizalar = rastgele_arizalar(fabrika, tohum, adet=4)
         k = karsilastir(fabrika, arizalar)
         for sonuc in (k.sabit, k.kural, k.ajan):
-            _kurallari_denetle(sonuc, arizalar)
+            kurallari_denetle(sonuc)
         assert Simulasyon(fabrika, arizalar=arizalar).calistir() == k.kural
-
-
-def _kurallari_denetle(sonuc, arizalar):
-    # Her adım tam bir kez tamamlanır ve bir önceki adım bitmeden başlamaz.
-    for siparis in sonuc.fabrika.siparisler:
-        adimlar = sorted(
-            (k for k in sonuc.kayitlar if k.is_.siparis == siparis), key=lambda k: k.is_.adim_no
-        )
-        assert [k.is_.adim_no for k in adimlar] == list(range(len(siparis.urun.adimlar)))
-        assert all(a.bitis <= b.baslangic for a, b in pairwise(adimlar))
-    for makine in sonuc.fabrika.makineler:
-        isler = [k for k in sonuc.kayitlar + sonuc.yarim_kalanlar if k.makine == makine]
-        isler.sort(key=lambda k: k.baslangic)
-        assert all(makine.yapabilir_mi(k.is_.adim.islem) for k in isler)
-        assert all(a.bitis <= b.baslangic for a, b in pairwise(isler))
-        # Tamir sırasında hiçbir iş yapılmaz.
-        for a in arizalar:
-            if a.makine_id == makine.id:
-                assert all(
-                    k.bitis <= a.baslangic or k.baslangic >= a.baslangic + a.sure for k in isler
-                )

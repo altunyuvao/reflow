@@ -1,16 +1,26 @@
 # Mobilya fabrikası: ReFlow'un temel senaryosu.
 # islemler: makinenin yapabildiği işlem ve hızı (1.0 normal, 1.25 yüzde 25 hızlı)
+# sensor + asinma: arıza modelinin gördüğü ölçümler ve açılıştaki aşınma dakikası
+# omur: sensörü olmayan makinede arızalar arası ortalama çalışma dakikası
 # sure: normal hızdaki makinede dakika
 # oncelik: 1 normal, 2 önemli, 3 acil
 ad: Mobilya Fabrikası
 acilis: "08:00"
 
 makineler:
-  - {id: M1, ad: Kesim 1, islemler: {kesim: 1.25}}
-  - {id: M2, ad: Kesim 2, islemler: {kesim: 1.0}}
-  - {id: M3, ad: Delme 1, islemler: {delme: 1.25}}
-  - {id: M4, ad: Delme 2, islemler: {delme: 1.0}}
-  - {id: M5, ad: Paketleme, islemler: {paketleme: 1.0}}
+  - id: M1
+    ad: Kesim 1
+    islemler: {kesim: 1.25}
+    sensor: {tip: M, hava: 300, proses: 310, devir: 1450, tork: 50}
+    asinma: 60
+  - {id: M2, ad: Kesim 2, islemler: {kesim: 1.0}, omur: 4000, asinma: 500}
+  - id: M3
+    ad: Delme 1
+    islemler: {delme: 1.25}
+    sensor: {tip: L, hava: 300, proses: 310, devir: 1450, tork: 55}
+    asinma: 120
+  - {id: M4, ad: Delme 2, islemler: {delme: 1.0}, omur: 3000, asinma: 300}
+  - {id: M5, ad: Paketleme, islemler: {paketleme: 1.0}, omur: 5000, asinma: 400}
 
 urunler:
   - ad: Masa

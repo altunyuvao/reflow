@@ -18,10 +18,17 @@ def makine(oturum, kimlik):
     return next(m for m in oturum.fabrika.makineler if m.id == kimlik)
 
 
+def gunu_bitir(oturum):
+    while not oturum.bitti:
+        oturum.ilerle(10_000)
+        if oturum.bekleyen:
+            oturum.cevapla(True)
+
+
 def test_saat_ilerler_ve_gun_sonunda_durur(oturum):
     assert oturum.makine_gorunumu(makine(oturum, "M1")).hal is MakineHali.CALISIYOR
     assert oturum.makine_gorunumu(makine(oturum, "M5")).hal is MakineHali.BOS
-    oturum.ilerle(10_000)
+    gunu_bitir(oturum)
     assert oturum.bitti
     assert oturum.zaman == oturum.sonuc.toplam_sure
     assert len(oturum.biten_siparisler()) == 20
@@ -43,6 +50,7 @@ def test_gecikme_olacaksa_saat_onaya_kadar_durur(oturum):
     oturum.cevapla(True)
     assert oturum.bekleyen is None
     assert oturum.sonuc.agirlikli_gecikme == pytest.approx(beklenen)
+    gunu_bitir(oturum)
     assert oturum.sonuc.agirlikli_gecikme < oturum.tepkisiz_gecikme()
 
 
@@ -74,5 +82,16 @@ def test_tamirdeki_makine_yeniden_bozulamaz(oturum):
     oturum.boz("M2", 15)
     while oturum.bekleyen:
         oturum.cevapla(True)
-    with pytest.raises(ValueError, match="tamirde"):
+    with pytest.raises(ValueError, match="zaten çalışmıyor"):
         oturum.boz("M2", 15)
+
+
+def test_gelecekteki_olaylar_saati_gelmeden_gosterilmez(oturum):
+    """Hesap günün sonuna kadar gider, ama ekran yalnızca olmuş olayları bilmeli."""
+    while not oturum.bitti:
+        assert all(m.zaman <= oturum.zaman + 1e-6 for m in oturum.mesajlar)
+        assert all(d.baslangic <= oturum.zaman + 1e-6 for d in oturum.sonuc.duruslar)
+        if oturum.bekleyen:
+            oturum.cevapla(False)
+        oturum.ilerle(7)
+    assert any(d.makine_id == "M3" for d in oturum.sonuc.duruslar)

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from .modeller import Adim, Fabrika, Makine, Siparis, Urun
+from .modeller import Adim, Fabrika, Makine, Sensor, Siparis, Urun
 
 
 class FabrikaHatasi(ValueError):
@@ -30,7 +30,7 @@ def fabrika_olustur(veri: dict) -> Fabrika:
         if not isinstance(hizlar, dict) or not hizlar:
             raise FabrikaHatasi(f"{kimlik}: 'islemler' işlem: hız biçiminde olmalı")
         hizlar = {ad: _pozitif(h, f"{kimlik}/{ad} hızı") for ad, h in hizlar.items()}
-        makineler.append(Makine(kimlik, str(m.get("ad", kimlik)), hizlar))
+        makineler.append(_makine(m, kimlik, hizlar))
     _benzersiz([m.id for m in makineler], "makine")
     yapilabilen = {islem for m in makineler for islem in m.hizlar}
 
@@ -44,7 +44,12 @@ def fabrika_olustur(veri: dict) -> Fabrika:
             islem = _al(a, "islem", ad)
             if islem not in yapilabilen:
                 raise FabrikaHatasi(f"{ad}: '{islem}' işlemini yapabilen makine yok")
-            adimlar.append(Adim(islem, _pozitif(_al(a, "sure", ad), f"{ad}/{islem} süresi")))
+            bekleme = a.get("en_cok_bekleme")
+            if bekleme is not None:
+                bekleme = _pozitif(bekleme, f"{ad}/{islem} en çok bekleme süresi")
+            adimlar.append(
+                Adim(islem, _pozitif(_al(a, "sure", ad), f"{ad}/{islem} süresi"), bekleme)
+            )
         urunler[ad] = Urun(ad, tuple(adimlar))
 
     siparisler = []
@@ -63,6 +68,38 @@ def fabrika_olustur(veri: dict) -> Fabrika:
     _benzersiz([s.id for s in siparisler], "sipariş")
 
     return Fabrika(str(_al(veri, "ad", "fabrika")), acilis, tuple(makineler), tuple(siparisler))
+
+
+def _makine(m: dict, kimlik: str, hizlar: dict[str, float]) -> Makine:
+    hazirlik = m.get("hazirlik", {})
+    if not isinstance(hazirlik, dict) or not hazirlik.keys() <= hizlar.keys():
+        raise FabrikaHatasi(f"{kimlik}: 'hazirlik' yalnızca makinenin işlemlerini içerebilir")
+    hazirlik = {ad: _pozitif(h, f"{kimlik}/{ad} hazırlığı") for ad, h in hazirlik.items()}
+
+    sensor = m.get("sensor")
+    if sensor is not None:
+        if _al(sensor, "tip", f"{kimlik} sensör") not in ("L", "M", "H"):
+            raise FabrikaHatasi(f"{kimlik}: sensör tipi L, M veya H olmalı")
+        olcumler = ("hava", "proses", "devir", "tork")
+        sensor = Sensor(
+            sensor["tip"],
+            *(_pozitif(_al(sensor, o, f"{kimlik} sensör"), f"{kimlik} {o}") for o in olcumler),
+        )
+    omur = m.get("omur")
+    asinma = m.get("asinma", 0)
+    if isinstance(asinma, bool) or not isinstance(asinma, (int, float)) or asinma < 0:
+        raise FabrikaHatasi(f"{kimlik}: aşınma sıfır veya daha büyük bir sayı olmalı")
+    return Makine(
+        kimlik,
+        str(m.get("ad", kimlik)),
+        hizlar,
+        hazirlik,
+        sensor,
+        None if omur is None else _pozitif(omur, f"{kimlik} ömrü"),
+        float(asinma),
+        _pozitif(m.get("bakim_suresi", 15), f"{kimlik} bakım süresi"),
+        _pozitif(m.get("tamir_suresi", 60), f"{kimlik} tamir süresi"),
+    )
 
 
 def _al(veri, anahtar: str, nerede: str):

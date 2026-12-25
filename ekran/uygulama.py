@@ -11,7 +11,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from reflow.ajanlar import Tur
+from reflow.ajanlar import RISK_ESIGI, Tur
 from reflow.oturum import MakineHali, Oturum
 from reflow.simulasyon import Sonuc
 from reflow.yukleyici import fabrika_yukle
@@ -21,6 +21,7 @@ ONCELIK = {1: "Normal", 2: "Önemli", 3: "Acil"}
 HAL_ROZETI = {
     MakineHali.CALISIYOR: ("green", ":material/play_arrow:"),
     MakineHali.BOS: ("gray", ":material/pause:"),
+    MakineHali.BAKIMDA: ("orange", ":material/handyman:"),
     MakineHali.BOZUK: ("red", ":material/build:"),
 }
 RENKLER = {
@@ -29,6 +30,7 @@ RENKLER = {
     "Planlanan": "#b6d5f8",
     "Yarım kalan": "#f18a59",
     "Tamir": "#666666",
+    "Bakım": "#008a17",
 }
 AYRINTI = {Tur.IS_DUYURUSU, Tur.TEKLIF, Tur.GECIKME_ETKISI, Tur.IS_ATANDI}
 
@@ -80,10 +82,17 @@ def ozet(oturum: Oturum) -> None:
         f"Ağırlıklı gecikme{ek}", f"{sonuc.agirlikli_gecikme:.0f}",
         help="Her sipariş için gecikme dakikası x öncelik. Düşük olan iyidir.",
     )
-    if oturum.arizalar and not oturum.bekleyen:
+    if sonuc.bozulanlar:
         st.caption(
-            f"Aynı arızalarda ilk plana bağlı kalınsaydı ağırlıklı gecikme "
-            f"{oturum.tepkisiz_gecikme():.0f} olurdu."
+            "Çok bekleyip bozulduğu için baştan yapılacak: "
+            + ", ".join(sorted({i.siparis.id for i in sonuc.bozulanlar}))
+        )
+    # Gün bitmeden söylenirse henüz olmamış arızaları ele verirdi.
+    if oturum.bitti:
+        st.success(
+            f"Gün bitti. Ağırlıklı gecikme {sonuc.agirlikli_gecikme:.0f}. Aynı gün yeniden "
+            f"planlama ve bakım olmasaydı {oturum.tepkisiz_gecikme():.0f} olacaktı.",
+            icon=":material/flag:",
         )
 
 
@@ -94,7 +103,7 @@ def onay_kutusu(oturum: Oturum) -> None:
     with st.container(border=True):
         st.subheader("Koordinatör onayını bekliyor", anchor=False)
         st.write(
-            f"**{oneri.baslik}** planıyla {len(oneri.gecikme_artisi)} sipariş daha geç bitecek. "
+            f"{oneri.neden}. **{oneri.baslik}** planıyla {len(oneri.gecikme_artisi)} sipariş daha geç bitecek. "
             f"Toplam ağırlıklı gecikme **{oneri.tahmin.agirlikli_gecikme:.0f}** olacak."
         )
         artislar = sorted(oneri.gecikme_artisi.items(), key=lambda g: -g[1] * g[0].oncelik)
@@ -115,7 +124,11 @@ def onay_kutusu(oturum: Oturum) -> None:
         if reddet.button("Reddet", icon=":material/close:", width="stretch", key="reddet"):
             oturum.cevapla(False)
             st.rerun()
-        st.caption("Reddedersen sıradaki plan önerilir. Hepsi reddedilirse işler tamiri bekler.")
+        st.caption(
+            "Reddedersen makine bakımsız çalışmaya devam eder."
+            if oneri.kimlik[0] == "bakim"
+            else "Reddedersen sıradaki plan önerilir. Hepsi reddedilirse işler tamiri bekler."
+        )
 
 
 def makineler(oturum: Oturum) -> None:
@@ -130,12 +143,13 @@ def makineler(oturum: Oturum) -> None:
                 if g.is_:
                     st.caption(f"{g.is_.siparis.id} {g.is_.siparis.urun.ad}, bitiş {f.saat(g.bitis)}")
                 elif g.bitis is not None:
-                    st.caption(f"Tamir bitişi {f.saat(g.bitis)}")
+                    st.caption(f"{'Bakım' if g.hal is MakineHali.BAKIMDA else 'Tamir'} bitişi {f.saat(g.bitis)}")
                 else:
                     st.caption("Bekleyen iş yok")
+                st.caption(f"{'⚠ ' if g.risk >= RISK_ESIGI else ''}Arıza riski %{g.risk * 100:.0f}")
                 if st.button(
                     "Boz", icon=":material/bolt:", key=f"boz_{makine.id}", width="stretch",
-                    disabled=g.hal is MakineHali.BOZUK or oturum.bekleyen is not None or oturum.bitti,
+                    disabled=g.hal in (MakineHali.BOZUK, MakineHali.BAKIMDA) or oturum.bekleyen is not None or oturum.bitti,
                 ):
                     oturum.boz(makine.id, st.session_state.tamir)
                     st.rerun()
@@ -175,17 +189,20 @@ def _takvim_grafigi(oturum: Oturum, sonuc: Sonuc, ilk: bool) -> alt.LayerChart:
         # Dar çubuğa sığmayan etiket yazılmaz, ayrıntı üzerine gelince görünür.
         etiket = s.id if k.bitis - k.baslangic >= 10 else ""
         satirlar.append(
-            satir(k.makine.ad, hal, f"{s.id} {s.urun.ad}, {k.is_.adim.islem}", k.baslangic, k.bitis, etiket)
+            satir(
+                k.makine.ad, hal, f"{s.id} {s.urun.ad}, {k.is_.adim.islem}"
+                + (f", {k.hazirlik:.0f} dk hazırlık" if k.hazirlik else ""),
+                k.baslangic, k.bitis, etiket,
+            )
         )
     if not ilk:
         satirlar += [
             satir(k.makine.ad, "Yarım kalan", f"{k.is_.siparis.id} {k.is_.siparis.urun.ad}", k.baslangic, k.bitis)
             for k in sonuc.yarim_kalanlar
         ]
-        satirlar += [
-            satir(adlar[a.makine_id], "Tamir", "Arıza", a.baslangic, a.baslangic + a.sure, "Tamir")
-            for a in oturum.arizalar
-        ]
+        for d in sonuc.duruslar:
+            hal = "Bakım" if d.bakim else "Tamir"
+            satirlar.append(satir(adlar[d.makine_id], hal, hal, d.baslangic, d.bitis, hal))
 
     taban = alt.Chart(pd.DataFrame(satirlar)).encode(
         x=alt.X("bas:T", title=None, axis=alt.Axis(format="%H:%M", gridColor="#efefef")),
@@ -262,9 +279,12 @@ def canli() -> None:
 
 
 st.set_page_config(page_title="ReFlow", page_icon=":material/factory:", layout="wide")
-dosyalar = sorted(yol.name for yol in FABRIKALAR.glob("*.yaml"))
+fabrikalar = {yol.name: fabrika_yukle(yol).ad for yol in sorted(FABRIKALAR.glob("*.yaml"))}
 baslik, secim = st.columns([3, 1], vertical_alignment="bottom")
-secilen = secim.selectbox("Fabrika", dosyalar, format_func=lambda ad: Path(ad).stem.capitalize())
+secilen = secim.selectbox(
+    "Fabrika", fabrikalar, index=list(fabrikalar).index("mobilya.yaml"),
+    format_func=fabrikalar.get, key="fabrika",
+)
 if st.session_state.get("fabrika_dosyasi") != secilen:
     yeni_gun(secilen)
 baslik.title("ReFlow", anchor=False)

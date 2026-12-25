@@ -1,4 +1,4 @@
-"""Aynı arızalarda üç yöntemi karşılaştırır: ilk plan, basit kural ve ajanlar."""
+"""Yöntemleri aynı günlerde karşılaştıran deneyler."""
 
 import os
 from collections.abc import Iterable
@@ -7,10 +7,11 @@ from dataclasses import dataclass
 from functools import partial
 
 from .ajanlar import Koordinator, Mesaj, Onay
-from .arizalar import Ariza, rastgele_arizalar
+from .arizalar import Ariza, gercek_omurler, rastgele_arizalar, rastgele_sabah
 from .modeller import Fabrika
 from .planlama import sabit_plan
 from .simulasyon import Simulasyon, Sonuc
+from .tahmin import RiskTahmini, varsayilan_tahmin
 
 
 @dataclass(frozen=True)
@@ -43,11 +44,44 @@ def deney(fabrika: Fabrika, adet: int) -> list[tuple[float, float, float]]:
     Her demet (ilk plan, basit kural, ajanlar) sırasındadır; önerilen planlar
     otomatik onaylanır. Senaryolar birbirinden bağımsız olduğu için paralel çalışır.
     """
+    return _paralel(partial(_senaryo, fabrika), adet)
+
+
+def _paralel(senaryo, adet: int) -> list:
     isci = min(8, os.cpu_count() or 1)
     with ProcessPoolExecutor(isci) as havuz:
-        return list(havuz.map(partial(_senaryo, fabrika), range(adet), chunksize=5))
+        return list(havuz.map(senaryo, range(adet), chunksize=max(1, min(5, adet // isci))))
 
 
 def _senaryo(fabrika: Fabrika, tohum: int) -> tuple[float, float, float]:
     k = karsilastir(fabrika, rastgele_arizalar(fabrika, tohum))
     return tuple(s.agirlikli_gecikme for s in (k.sabit, k.kural, k.ajan))
+
+
+@dataclass(frozen=True)
+class GunOzeti:
+    gecikme: float
+    ariza: int
+    bakim: int
+
+
+def bakim_deneyi(fabrika: Fabrika, adet: int) -> list[tuple[GunOzeti, GunOzeti]]:
+    """Aşınmadan bozulan makinelerle, bakım ajanı olmadan ve onunla geçen günler."""
+    return _paralel(partial(_bakim_senaryosu, fabrika, varsayilan_tahmin()), adet)
+
+
+def _bakim_senaryosu(
+    fabrika: Fabrika, tahmin: RiskTahmini, tohum: int
+) -> tuple[GunOzeti, GunOzeti]:
+    fabrika = rastgele_sabah(fabrika, tohum)
+    omurler = gercek_omurler(fabrika, tohum)
+    return tuple(
+        _ozetle(Simulasyon(fabrika, yonetici=Koordinator(fabrika, risk=r), omurler=omurler))
+        for r in (None, tahmin)
+    )
+
+
+def _ozetle(simulasyon: Simulasyon) -> GunOzeti:
+    sonuc = simulasyon.calistir()
+    bakim = sum(d.bakim for d in sonuc.duruslar)
+    return GunOzeti(sonuc.agirlikli_gecikme, len(sonuc.duruslar) - bakim, bakim)
