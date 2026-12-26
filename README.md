@@ -1,12 +1,30 @@
+<div align="center">
+
 # ReFlow
 
-**A multi-agent factory rescheduling system.** When a machine breaks down, a repair overruns or a rush order arrives, software agents negotiate a new production plan. A maintenance agent predicts failures and schedules repairs before they happen.
+**A multi-agent factory rescheduling system**
+
+[![Live demo](https://img.shields.io/badge/live_demo-open-ffc21a)](https://altunyuvao.github.io/reflow/)
+![Python 3.10+](https://img.shields.io/badge/python-3.10+-0f6b75)
+![Tests](https://img.shields.io/badge/tests-150-2fb56a)
+
+[**Try it in your browser**](https://altunyuvao.github.io/reflow/) · [Results](#results) · [How it works](#how-do-the-agents-decide) · [Run it locally](#running-it-locally)
+
+</div>
+
+When a machine breaks down, a repair overruns or a rush order arrives, software agents negotiate a new production plan. A maintenance agent predicts failures and schedules repairs before they happen.
 
 Machines bid for work, orders object to delays, and a coordinator picks the plan. If any order would finish later than before, the user has the final say.
 
-**[Try it in your browser: altunyuvao.github.io/reflow](https://altunyuvao.github.io/reflow/)** (nothing to install; the first load takes 10-20 seconds; the interface is in Turkish)
-
 ![ReFlow demo: a machine breaks down, the agents propose a new plan, the user approves it](docs/demo.gif)
+
+The [live demo](https://altunyuvao.github.io/reflow/) needs no installation. The first load takes 10-20 seconds, and the interface is in Turkish.
+
+**In short**
+
+- **50-85% less delay** than sticking to the original plan, across six different factories with two breakdowns a day
+- **Within 4-9% of OR-Tools** on the three factories the solver can model, deciding in 0.2-0.4 seconds
+- **Runs entirely in the browser**: the same Python code, no server
 
 > This is a simulation. It does not connect to real machines, and the data of the sample factories is fictional.
 
@@ -17,6 +35,12 @@ Machines bid for work, orders object to delays, and a coordinator picks the plan
 - **Before a failure**, it services risky machines. It corrects its predictions by learning from past failures.
 - **At the end of the day**, it shows how much delay each decision saved.
 - **You can build your own factory** with a form on the screen. No code or YAML needed.
+
+| Waiting vs. the agents' plan | End-of-day summary |
+|---|---|
+| ![Two small timelines compare waiting for the repair with the plan proposed by the agents](docs/decision.png) | ![A table compares the day with and without the agents, followed by the list of decisions](docs/summary.png) |
+
+![The factory builder: a form for machines, products and orders](docs/builder.png)
 
 ## Results
 
@@ -72,7 +96,7 @@ When failures depend on wear, the agent reduces delay by 17-96%, even if lifetim
 ### What these results do not show
 
 - All failures are simulated. The real value of the maintenance agent can only be measured with data from a real factory.
-- The agents do not always win. In the two-breakdown scenarios they did worse than the simple rule in 2 to 11 of 200 cases, depending on the factory, because they cannot foresee later events.
+- The agents do not always win. In the two-breakdown scenarios they did worse than the simple rule in 2 to 11 of 200 cases, depending on the factory, because they cannot foresee later events. Preferring plans that leave slack before deadlines was tested as a fix; over 200 days per factory it did not lower the average delay, so it was left out.
 - All proposals were approved automatically in the experiments.
 - The repair time given at the moment of a breakdown is an estimate; the agents only learn about an overrun when it is reported. Interrupted jobs restart from the beginning, and moving work between machines is assumed to take no time.
 
@@ -105,6 +129,23 @@ From the command line (the output is in Turkish):
 ## How do the agents decide?
 
 The flow is based on the Contract Net Protocol:
+
+```mermaid
+flowchart TD
+    E[Breakdown, repair overrun<br/>or rush order] --> C[Coordinator announces<br/>the affected jobs]
+    W[Maintenance agent<br/>warns about a risky machine] --> X{Is servicing it now<br/>better than waiting?}
+    X -- yes --> C
+    X -- no --> K[Carry on]
+    C --> M[Machine agents<br/>offer finishing times]
+    M --> O[Order agents<br/>report their delays]
+    O --> S[Swap round<br/>improves the plan]
+    S --> Q{Does any order<br/>finish later?}
+    Q -- no --> A[Apply automatically]
+    Q -- yes --> U{User decides}
+    U -- approve --> A
+    U -- reject --> N[Show the next plan]
+    N --> U
+```
 
 1. The **coordinator** announces the affected jobs (those of the broken machine, or those of a new order) to the machines that can do them.
 2. **Machine agents** offer a finishing time for each job.
