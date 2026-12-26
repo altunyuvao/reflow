@@ -41,8 +41,10 @@ Ajanlar bu deneyde ortalama 0,25-0,36 saniyede karar verdi. OR-Tools hâlâ bira
 | Tekstil | 75 → **25** | 93 → **65** | 320 → 356 |
 | Gıda | 78 → **19** | 91 → **39** | 255 → 262 |
 | Otomobil parçası | 95 → **28** | 135 → **80** | 304 → 359 |
+| Bisiklet | 193 → **157** | 220 → **154** | 411 → 441 |
+| İçecek | 256 → **52** | 278 → **87** | 437 → 562 |
 
-Arızalar aşınmaya bağlıysa bakım ajanı, tahmini tutmasa bile gecikmeyi azaltır. Arızalar tamamen rastgeleyse bakım boşa gider ve gecikme %3-18 artar.
+Arızalar aşınmaya bağlıysa bakım ajanı, tahmini tutmasa bile gecikmeyi azaltır. Arızalar tamamen rastgeleyse bakım boşa gider ve gecikme %3-29 artar. Kazanç en az bisiklet fabrikasında: orada 48 günün 13'ünde bakım yapmamak daha iyiydi.
 
 **Arıza modeli:** AI4I 2020 verisinin eğitimde kullanılmayan dörtte birinde (2.500 satır, 85 arıza) arızaların %67'sini yakaladı, alarmlarının %89'u doğruydu. Ortalama kesinliği 0,80 (rastgele tahminde 0,03 olurdu).
 
