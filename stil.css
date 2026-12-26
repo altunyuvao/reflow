@@ -117,9 +117,9 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; pa
 .secenek { display: grid; gap: 2px; padding: 11px 14px; border-radius: 9px; background: var(--zemin); }
 .secenek.iyi { background: #e4f5ea; box-shadow: inset 0 0 0 2px var(--yesil); }
 .secenek > b { font-size: 17px; }
-.plan { display: grid; gap: 5px; margin-top: -6px; }
-.plan li { padding-left: 18px; position: relative; }
-.plan li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 7px; height: 7px; border-radius: 2px; background: #0f6b75; }
+ul.plan { display: grid; gap: 5px; margin-top: -6px; }
+ul.plan li { padding-left: 18px; position: relative; }
+ul.plan li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 7px; height: 7px; border-radius: 2px; background: #0f6b75; }
 .degisen { margin: 12px 0; display: grid; gap: 8px; }
 .degisen li { display: grid; gap: 1px; padding-left: 12px; border-left: 4px solid var(--sari); }
 .degisen b { font-weight: 600; }
@@ -238,7 +238,7 @@ dialog menu { display: flex; justify-content: flex-end; gap: 10px; margin-top: 2
 .ozet th { font-weight: 400; color: var(--soluk); text-align: left; font-size: 14.5px; padding: 6px 0; }
 .ozet thead th, .ozet td { white-space: nowrap; text-align: right; padding-left: 10px; }
 .ozet tbody tr { border-top: 1px solid var(--cizgi); }
-.ozet td:nth-child(2) { font-size: 19px; font-weight: 600; color: var(--yesil-koyu); }
+.ozet td:nth-child(2) { font-size: 19px; font-weight: 600; } .ozet td.iyi { color: var(--yesil-koyu); }
 .panel h3 { font-size: 16px; margin: 18px 0 8px; }
 .karar-listesi { display: grid; gap: 12px; margin-bottom: 10px; }
 .karar-listesi li { display: grid; grid-template-columns: 42px 1fr; gap: 8px; }
@@ -303,7 +303,9 @@ fieldset small { display: block; font-size: 13px; opacity: .8; }
   .panel { order: 1; } .saha-kutu { order: 2; } .sohbet { order: 3; }
 }
 @media (max-width: 620px) {
-  .fabrika-sec { flex-wrap: wrap; width: 100%; } .kumanda { width: 100%; gap: 8px; } #saat { text-align: left; min-width: 82px; }
+  .fabrika-sec { width: 100%; } .fabrika-sec label { flex: 1; min-width: 0; } .fabrika-sec select { width: 100%; min-width: 0; }
+  .fabrika-sec label span { position: absolute; clip-path: inset(50%); } #kur { flex: none; padding: 8px 10px; }
+  .hiz [data-hiz="2"] { display: none; } .kumanda { width: 100%; gap: 8px; } #saat { text-align: left; min-width: 82px; }
   .kumanda .dugme { padding: 8px 12px; min-width: 0; } .hiz button { padding: 0 9px; }
   .gun-seridi span { font-size: 0; } .k-kart { padding: 14px; }
   .k-satir { flex-wrap: wrap; } .k-satir label.dar { flex: 1 0 84px; } .makine-satir label:not(.dar) { flex: 1 0 40%; }
@@ -311,7 +313,7 @@ fieldset small { display: block; font-size: 13px; opacity: .8; }
   .k-satir > label:not(.dar) { flex: 1 0 40%; } .k-satir:has(.k-resim) { flex-wrap: nowrap; }
   .k-adimlar { margin-left: 0; } .k-adimlar li + li::before { content: none; } .siparis-satir { flex-wrap: nowrap; }
   .siparisler { grid-template-columns: 1fr 1fr; } .fis { padding: 9px; } .fis .bas i { display: none; }
-  .kumanda { justify-content: space-between; } #bastan { padding: 8px; } .hiz button { padding: 0 7px; font-size: 15px; }
+  .kumanda { justify-content: space-between; } .ust { position: relative; } #bastan { position: absolute; top: 10px; right: 14px; padding: 8px 10px; } .hiz button { padding: 0 7px; font-size: 15px; }
   .kumanda .dugme.ana { min-width: 84px; padding: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::after { transition: none !important; animation: none !important; } }

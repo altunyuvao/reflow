@@ -624,8 +624,8 @@ function sonucCiz(p) {
   };
   p.innerHTML = `<h2>${sayi(durum.gecikme) ? `${toplam} siparişten ${toplam - sayi(durum.gecikme)} tanesi yetişti` : "Bütün siparişler yetişti"}</h2>
     ${durum.kararlar.length ? `<table class="ozet"><thead><tr><td></td><th scope="col">Ajanlarla</th><th scope="col">Ajansız</th></tr></thead>
-      <tbody><tr><th scope="row">Toplam gecikme</th><td>${sure(biz)}</td><td>${sure(ajansiz)}</td></tr>
-      <tr><th scope="row">Geç kalan</th><td>${sayi(durum.gecikme)}</td><td>${sayi(durum.tepkisiz.gecikme)}</td></tr></tbody></table>
+      <tbody><tr><th scope="row">Toplam gecikme</th><td class="${biz < ajansiz ? "iyi" : ""}">${sure(biz)}</td><td>${sure(ajansiz)}</td></tr>
+      <tr><th scope="row">Geç kalan</th><td class="${sayi(durum.gecikme) < sayi(durum.tepkisiz.gecikme) ? "iyi" : ""}">${sayi(durum.gecikme)}</td><td>${sayi(durum.tepkisiz.gecikme)}</td></tr></tbody></table>
       ${fark > 0.5 ? "" : "<p>Bugün ajanlar fark yaratmadı.</p>"}
       <h3>Verilen kararlar</h3><ol class="karar-listesi">${durum.kararlar.map(satir).join("")}</ol>
       <p class="not">Kazançlar, karar anındaki tahminlerdir. Sonraki olaylar yüzünden toplamları tabloyu tutmayabilir.</p>`
