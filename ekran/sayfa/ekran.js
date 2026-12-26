@@ -217,7 +217,7 @@ function sahayiCiz() {
     }
     m.is = durus ? null : is;
     m.bozuk = Boolean(durus && !durus.bakim);
-    const yeniBozuldu = m.bozuk && zaman - durus.bas < 1;
+    const yeniBozuldu = m.bozuk && zaman - durus.bas < 1 - AN;
     if (tasinacak.some((t) => t.yeni === m.id)) sinif += " hedef";
     const turNo = tur?.no === 2 ? tur.makineler.indexOf(m.id) + 1 : 0;
     if (turNo) m.dugme.dataset.no = turNo;
@@ -617,7 +617,7 @@ function sonucCiz(p) {
     if (k.beklemeGecikme !== null) {
       const kazanc = k.beklemeGecikme - k.gecikme;
       soz = kazanc > 0.5 ? `<b>${dakika(kazanc)}</b> kazandırdı: gecikme ${sure(k.beklemeGecikme)} yerine ${sure(k.gecikme)}.`
-        : k.beklemePuani - k.puan > 0.5 ? "Toplam süre aynı kaldı ama acil siparişler korundu."
+        : k.beklemePuani - k.puan > 0.5 ? "Toplam gecikme azalmadı ama acil ve önemli siparişler korundu."
         : k.soruldu ? "Beklemekten daha iyi bir yol yoktu." : "Kimseyi geciktirmeden çözüldü.";
     }
     return `<li class="${k.tur}"><time>${saat(k.zaman)}</time><div><b>${kararAdi(k)}</b><span>${soz}</span></div></li>`;
@@ -776,6 +776,8 @@ function kumandayiCiz() {
 function hepsiniCiz() {
   // İşler ve duruşlar yalnızca bu anlarda değişir; arada yalnızca saat ve doluluk akar.
   const anlar = [...durum.isler, ...durum.duruslar].flatMap((x) => [x.bas, x.bit]).filter((a) => a > zaman + AN);
+  // Yeni bozulan makinenin tamiri bir dakika sonra uzatılabilir.
+  for (const x of durum.duruslar) if (icindeMi(x) && zaman - x.bas < 1) anlar.push(x.bas + 1 + AN);
   sonrakiDegisim = Math.min(...anlar, Infinity);
   $("saat").textContent = saat(zaman);
   kumandayiCiz();
@@ -942,6 +944,9 @@ $("kur").addEventListener("click", () => {
   });
 });
 
+if ("yayin" in document.documentElement.dataset) {
+  $("acilis-not").textContent = "ReFlow tarayıcında çalışıyor. İlk açılış 10-20 saniye sürebilir.";
+}
 try {
   hazirlar = await iste("fabrikalar");
 } catch (hata) {
