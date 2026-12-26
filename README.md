@@ -4,9 +4,19 @@
 
 Bir fabrikada makine bozulunca siparişler gecikmesin diye üretim planını yeniden kuran çok ajanlı bir sistem. Makineler iş için teklif verir, siparişler gecikmeye itiraz eder, bakım ajanı arızayı önceden tahmin eder, koordinatör karar verir. Bir sipariş gecikecekse son söz kullanıcınındır.
 
+**[Tarayıcıda dene: altunyuvao.github.io/reflow](https://altunyuvao.github.io/reflow/)** (kurulum gerekmez, ilk açılış 10-20 saniye sürer)
+
 ![ReFlow demosu: makine bozulur, ajanlar yeni plan önerir, kullanıcı onaylar](docs/demo.gif)
 
 > Bu bir simülasyondur. Gerçek makinelere bağlanmaz, örnek fabrikaların verileri kurgusaldır.
+
+## Neler yapabiliyor?
+
+- **Makine bozulunca** işleri yeniden dağıtır ve planı iki küçük çizelgeyle gösterir: beklersek ne olur, ajanların planıyla ne olur.
+- **Tamir uzarsa** veya **araya acil sipariş girerse** planı yeniden kurar.
+- **Bozulmadan önce** riskli makineyi bakıma alır. Geçmiş arızalara bakarak tahminini düzeltir.
+- **Gün sonunda** her kararın gecikmeyi ne kadar azalttığını özetler.
+- **Kendi fabrikanı** ekrandaki formla kurabilirsin; kod veya YAML bilmek gerekmez.
 
 ## Sonuçlar
 
@@ -27,11 +37,11 @@ Aynı kod, yalnızca ayar dosyası değiştirilerek altı farklı fabrikada çal
 
 | Fabrika | Basit kural | Ajanlar | OR-Tools | Ajanlar OR-Tools'a eşit |
 |---|---|---|---|---|
-| Mobilya | 253,8 | 168,5 | **159,6** | 24 senaryonun 14'ü |
-| Otomobil parçası | 35,7 | 22,4 | **20,2** | 24 senaryonun 20'si |
-| Bisiklet | 45,4 | 21,8 | **19,4** | 24 senaryonun 21'i |
+| Mobilya | 253,8 | 161,8 | **156,2** | 24 senaryonun 18'i |
+| Otomobil parçası | 35,7 | 21,4 | **20,0** | 24 senaryonun 20'si |
+| Bisiklet | 45,4 | 21,1 | **19,4** | 24 senaryonun 22'si |
 
-Ajanlar bu deneyde ortalama 0,25-0,36 saniyede karar verdi. OR-Tools hâlâ biraz daha iyi; en iyi planı mobilyada 17, diğer ikisinde 23 senaryoda kanıtladı.
+Ajanlar bu deneyde ortalama 0,2-0,4 saniyede karar verdi. OR-Tools hâlâ %4-9 daha iyi; en iyi planı mobilyada 17, diğer ikisinde 23 senaryoda kanıtladı.
 
 **Bakım ajanı:** fabrika başına 48 rastgele gün. Tabloda bakım ajanı yokken ve varken oluşan gecikme var. Ajan, modelinin öğrendiği arızalarla da öğrenmediği arızalarla da sınandı.
 
@@ -53,7 +63,7 @@ Arızalar aşınmaya bağlıysa bakım ajanı, tahmini tutmasa bile gecikmeyi az
 - Bütün arızalar benzetimdir. Bakım ajanının gerçek başarısı ancak gerçek bir fabrikanın verisiyle ölçülebilir.
 - Ajanlar her zaman kazanmaz. İki arızalı senaryolarda, fabrikaya göre 200'ün 3 ila 10'unda basit kuraldan kötü sonuç verdiler, çünkü ikinci arızayı önceden bilmezler.
 - Deneylerde bütün öneriler otomatik onaylandı.
-- Tamir süresinin arıza anında bilindiği, yarım kalan işin baştan yapıldığı ve işlerin makineler arasında beklemeden taşındığı varsayılır.
+- Tamir süresi arıza anında tahmin olarak verilir; uzarsa ajanlar bunu ancak uzadığı söylenince öğrenir. Yarım kalan işin baştan yapıldığı ve işlerin makineler arasında beklemeden taşındığı varsayılır.
 
 ## Çalıştırma
 
@@ -65,7 +75,7 @@ python -m venv .venv
 .venv\Scripts\python -m ekran
 ```
 
-Ekran tarayıcıda açılır ve kısa bir tanıtımla başlar. Günü başlatın, bir makineye tıklayıp bozun; ekran hangi işlerin ortada kaldığını ve her birinin neden başka makineye geçtiğini adım adım anlatır, sonunda planın uygulanıp uygulanmayacağına siz karar verirsiniz.
+Ekran tarayıcıda açılır ve kısa bir tanıtımla başlar. Günü başlatın, bir makineyi bozun veya acil sipariş ekleyin; ekran hangi işlerin ortada kaldığını ve her birinin neden başka makineye geçtiğini adım adım anlatır, sonunda planın uygulanıp uygulanmayacağına siz karar verirsiniz.
 
 Komut satırından:
 
@@ -73,29 +83,30 @@ Komut satırından:
 |---|---|
 | `--ariza M1 09:00 60 --konusma` | M1'i saat 09.00'da 60 dakika bozar, ajan mesajlarını gösterir |
 | `--deney 200` | Yeniden planlama deneyi |
+| `--olay-deneyi 200` | Uzayan tamir ve acil sipariş deneyi |
 | `--bakim-deneyi 48` | Bakım ajanı deneyi, üç arıza türüyle |
 | `--optimum 24` | OR-Tools karşılaştırması |
 
-Testler: `.venv\Scripts\python -m pytest`
+Testler: `.venv\Scripts\python -m pytest`. Arıza modelini yeniden eğitmek için `python -m reflow.egitim`, sunucusuz siteyi hazırlamak için `python -m ekran.yayinla KLASOR` kullanılır. Yayındaki sitede aynı Python kodu [Pyodide](https://pyodide.org) ile ziyaretçinin tarayıcısında çalışır.
 
 ## Ajanlar nasıl karar veriyor?
 
 Akış, Contract Net Protocol'e dayanır:
 
-1. **Koordinatör**, bozulan makinenin işlerini uygun makinelere duyurur.
+1. **Koordinatör**, ortada kalan işleri (bozulan makinenin işleri veya yeni gelen sipariş) uygun makinelere duyurur.
 2. **Makine ajanları** işi ne zaman bitireceklerini teklif eder.
 3. Koordinatör her teklifi fabrikanın bir kopyasında dener. **Sipariş ajanı** o teklifle ne kadar gecikeceğini bildirir. Bütün fabrikanın gecikmesi en az olan teklif kazanır.
 4. Hâlâ geciken siparişler öne alınmak ister. İstek yalnızca toplam gecikmeyi azaltıyorsa kabul edilir.
-5. **Takas turunda** siparişler sıralarını ve makinelerini değiştirmeyi önerir. En fazla 500 takas denenir, bulunan en iyi plan saklanır.
+5. **Takas turunda** siparişler sıralarını ve makinelerini değiştirmeyi önerir. En fazla 4.000 takas denenir, bulunan en iyi plan saklanır. Bu tur aslında merkezi bir aramadır: pazarlık hızlı ve açıklanabilir bir başlangıç planı verir, arama onu iyileştirir.
 6. Hiçbir sipariş daha geç bitmiyorsa plan otomatik uygulanır, yoksa **kullanıcıya** sorulur.
 
-**Bakım ajanı**, riskli bir makine yeni işe başlamadan önce uyarır. Koordinatör "şimdi bakım yap" ile "devam et ve arızayı göze al" seçeneklerinin beklenen gecikmesini karşılaştırır. Sensörü olan makinelerde risk, AI4I verisiyle eğitilmiş modelden gelir; olmayanlarda son bakımdan beri geçen çalışma süresinden (Weibull) hesaplanır.
+**Bakım ajanı**, riskli bir makine yeni işe başlamadan önce uyarır. Koordinatör "şimdi bakım yap" ile "devam et ve arızayı göze al" seçeneklerinin beklenen gecikmesini karşılaştırır. Sensörü olan makinelerde risk, AI4I verisiyle eğitilmiş modelden gelir; olmayanlarda son bakımdan beri geçen çalışma süresinden (Weibull) hesaplanır. Ajan geçmiş günlerden arızaların bu tahmine uyup uymadığını öğrenir; aşınmayla ilgisi yoksa bakım önermeyi bırakır.
 
 Kararlar kural, simülasyon ve makine öğrenmesiyle verilir; dil modeli kullanılmaz.
 
 ## Yeni fabrika eklemek
 
-`fabrikalar/` klasörüne yeni bir YAML dosyası koymak yeterlidir; ekranda ve testlerde kendiliğinden görünür. Örnek olarak [mobilya.yaml](fabrikalar/mobilya.yaml) dosyasına bakın.
+En kolayı ekrandaki **Kendi fabrikanı kur** sayfasıdır; fabrika tarayıcıda saklanır, YAML olarak indirilebilir. Kalıcı eklemek için `fabrikalar/` klasörüne YAML dosyası koymak yeterlidir; ekranda ve testlerde kendiliğinden görünür. Örnek olarak [mobilya.yaml](fabrikalar/mobilya.yaml) dosyasına bakın.
 
 - `hazirlik`: ürün değişince gereken ayar süresi ([tekstil.yaml](fabrikalar/tekstil.yaml))
 - `en_cok_bekleme`: ürünün bozulmadan bekleyebileceği süre ([gida.yaml](fabrikalar/gida.yaml))
@@ -114,12 +125,14 @@ Kararlar kural, simülasyon ve makine öğrenmesiyle verilir; dil modeli kullan�
 | `reflow/simulasyon.py` | Fabrikanın zaman içinde çalışması (SimPy) |
 | `reflow/planlama.py` | Basit atama kuralları |
 | `reflow/ajanlar.py` | Makine, sipariş ve bakım ajanları, koordinatör, mesajlar |
-| `reflow/takas.py` | Takas turu: planı deneyerek iyileştirme |
-| `reflow/tahmin.py` | Arıza riski modeli (scikit-learn) |
-| `reflow/arizalar.py` | Elle verilen, rastgele ve aşınmaya bağlı arızalar |
+| `reflow/takas.py`, `hizli.py` | Takas turu ve planları hızlı hesaplama |
+| `reflow/tahmin.py`, `egitim.py` | Arıza riski, geçmişten öğrenme ve modelin eğitimi (scikit-learn) |
+| `reflow/arizalar.py` | Elle verilen, rastgele ve aşınmaya bağlı arızalar, uzayan tamir |
 | `reflow/karsilastirma.py`, `optimum.py` | Deneyler ve OR-Tools karşılaştırması |
 | `reflow/oturum.py` | Ekranda izlenen gün: saat, arızalar ve kullanıcı kararları |
-| `ekran/sunucu.py`, `ekran/sayfa/` | Canlı fabrika ekranı (FastAPI, HTML, JavaScript); yalnızca gösterir, karar vermez |
+| `ekran/gun.py` | Ekranın Python tarafı: istekleri denetler, günü yürütür |
+| `ekran/sunucu.py`, `yayinla.py` | Yerel sunucu (FastAPI) ve sunucusuz site |
+| `ekran/sayfa/` | Canlı fabrika ekranı (HTML, CSS, JavaScript); yalnızca gösterir, karar vermez |
 | `testler/` | Otomatik testler |
 
 ## Veri
