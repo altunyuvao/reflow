@@ -69,6 +69,7 @@ class Siparis:
     urun: Urun
     teslim: float
     oncelik: int  # 1 normal, 2 önemli, 3 acil
+    gelis: float = 0.0  # gün içinde gelen siparişte, fabrikanın onu öğrendiği an
 
 
 @dataclass(frozen=True)

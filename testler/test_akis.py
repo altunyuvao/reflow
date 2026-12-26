@@ -81,7 +81,7 @@ def test_fotograftan_surdurulen_gun_ayni_biter(sure):
     f = fabrika(AKIS, siparis=4)
     koordinator = Koordinator(f)
     sonuc = Simulasyon(f, arizalar=[Ariza("DOLUM", sure, 15)], yonetici=koordinator).calistir()
-    ongoru = koordinator.ongoruler[-1][1]
+    ongoru = koordinator.kararlar[-1].secilen
     assert {(k.is_, k.baslangic, k.bitis) for k in ongoru.kayitlar} == {
         (k.is_, k.baslangic, k.bitis) for k in sonuc.kayitlar
     }

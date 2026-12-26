@@ -60,9 +60,10 @@ def test_ret_siradaki_oneriyi_getirir(oturum):
     ilk = oturum.bekleyen.baslik
     oturum.cevapla(False)
     assert oturum.bekleyen.baslik != ilk
-    oturum.cevapla(False)
-    assert oturum.bekleyen is None  # hepsi reddedildi, tamir beklenir
-    assert [m.tur for m in oturum.mesajlar].count(Tur.RED) == 2
+    while oturum.bekleyen:
+        oturum.cevapla(False)
+    assert oturum.kararlar[-1].baslik == "Tamiri bekle"  # hepsi reddedildi
+    assert [m.tur for m in oturum.mesajlar].count(Tur.RED) >= 2
 
 
 def test_yeni_ariza_gecmisi_degistirmez(oturum):

@@ -52,7 +52,7 @@ def test_bakim_arizayi_onler():
     assert ajanli.agirlikli_gecikme == 0
     assert [(d.baslangic, d.bitis, d.bakim) for d in ajanli.duruslar] == [(30, 45, True)]
     assert koordinator.mesajlar[0].tur is Tur.RISK
-    assert koordinator.ongoruler[-1][1].agirlikli_gecikme == 0
+    assert koordinator.kararlar[-1].secilen.agirlikli_gecikme == 0
 
 
 def test_bakim_reddedilirse_bir_kez_sorulur_ve_makine_bozulur():

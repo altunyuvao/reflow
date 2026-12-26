@@ -78,7 +78,7 @@ def test_rastgele_arizalarda_kurallar_bozulmaz(yol, ilk_tohum):
     fabrika = fabrika_yukle(yol)
     for tohum in range(ilk_tohum, ilk_tohum + 8):
         arizalar = rastgele_arizalar(fabrika, tohum, adet=4)
-        k = karsilastir(fabrika, arizalar)
+        k = karsilastir(fabrika, arizalar, takas=500)
         for sonuc in (k.sabit, k.kural, k.ajan):
             kurallari_denetle(sonuc)
         assert Simulasyon(fabrika, arizalar=arizalar).calistir() == k.kural

@@ -11,6 +11,7 @@ from .arizalar import Ariza, gunun_arizalari, rastgele_arizalar, rastgele_sabah
 from .modeller import Fabrika
 from .planlama import sabit_plan
 from .simulasyon import Simulasyon, Sonuc
+from .takas import TAKAS_DENEMESI
 from .tahmin import RiskTahmini, varsayilan_tahmin
 
 
@@ -24,11 +25,14 @@ class Karsilastirma:
 
 
 def karsilastir(
-    fabrika: Fabrika, arizalar: Iterable[Ariza], onay: Onay = lambda oneri: True
+    fabrika: Fabrika,
+    arizalar: Iterable[Ariza],
+    onay: Onay = lambda oneri: True,
+    takas: int = TAKAS_DENEMESI,
 ) -> Karsilastirma:
     arizalar = tuple(arizalar)
     ilk_plan = Simulasyon(fabrika).calistir()
-    koordinator = Koordinator(fabrika, onay)
+    koordinator = Koordinator(fabrika, onay, takas=takas)
     return Karsilastirma(
         arizalar,
         Simulasyon(fabrika, sabit_plan(ilk_plan), arizalar).calistir(),

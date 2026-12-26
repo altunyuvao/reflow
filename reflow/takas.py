@@ -1,7 +1,7 @@
 """Takas turu: siparişler sıralarını ve makinelerini değiştirerek planı iyileştirir.
 
 Her denemede bir sipariş ajanı ya sıradaki yerini ya da bir adımının makinesini
-değiştirmeyi önerir ve öneri fabrikanın kopyasında denenir. Başta biraz kötüleştiren
+değiştirmeyi önerir ve öneri hızlı hesapla denenir (bkz. hizli.py). Başta biraz kötüleştiren
 takaslara da izin verilir ki arama ilk bulduğu yerde takılmasın (benzetimli tavlama).
 Deneme sayısı ve rastgelelik sabittir: aynı durumda hep aynı plan çıkar.
 """
@@ -11,11 +11,13 @@ import random
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
+from .hizli import HizliHesap
 from .modeller import Fabrika, Is
 from .simulasyon import Durum, Plan, Simulasyon, Sonuc, sira_anahtari
 
-TAKAS_DENEMESI = 500
+TAKAS_DENEMESI = 4000
 FARK = 1e-6  # kayan nokta hatalarını gerçek fark saymamak için
+BOZULMA_DENEMESI = 200  # ürün bozan planlar yavaş hesaplanır, bundan sonrakiler elenir
 ILK_SICAKLIK, SON_SICAKLIK = 0.05, 0.002  # başlangıçtaki gecikmenin oranı olarak
 
 
@@ -69,7 +71,7 @@ def takas_et(
     if not sira:
         return TakasSonucu(0, ())
 
-    def dene(sira: list[str], makineler: dict) -> Sonuc:
+    def simule_et(sira: list[str], makineler: dict) -> Sonuc:
         kuyruklar = {k: [] for k in durum.makineler}
         for adim, is_ in bekleyen.items():
             kuyruklar[makineler[adim]].append(is_)
@@ -83,48 +85,73 @@ def takas_et(
         )
         return Simulasyon(fabrika, durum=yeni).calistir()
 
-    son = en_iyi = tahmin
+    kalan_bozulma = BOZULMA_DENEMESI
+    hesap = HizliHesap(fabrika, siradaki, set(makineler))
+
+    def dene(sira: list[str], makineler: dict) -> tuple[float, dict[str, float]]:
+        """(ağırlıklı gecikme, sipariş bitişleri)"""
+        nonlocal kalan_bozulma
+        bitis = hesap.dene({s: yer for yer, s in enumerate(sira)}, makineler)
+        if bitis is None:  # bir ürün beklerken bozuluyor
+            if not kalan_bozulma:
+                return math.inf, {}
+            kalan_bozulma -= 1
+            sonuc = simule_et(sira, makineler)
+            return sonuc.agirlikli_gecikme, {s: sonuc.bitis(siparisler[s]) for s in sira}
+        return hesap.puan(bitis), bitis
+
+    puan = en_iyi_puan = baslangic = tahmin.agirlikli_gecikme
+    bitis = {s: tahmin.bitis(siparisler[s]) for s in sira}
     en_iyi_plan = None
     takaslar = []
-    baslangic = tahmin.agirlikli_gecikme
     adimlar = list(secenekler)
     deneme = 0
     alt_sinir = _alt_sinir(fabrika, durum, set(makineler))
-    while deneme < en_cok and en_iyi.agirlikli_gecikme > alt_sinir + FARK:
+    while deneme < en_cok and en_iyi_puan > alt_sinir + FARK:
         deneme += 1
         yeni_sira, yeni_makineler = sira, makineler
-        geciken = [s for s in sira if son.gecikme(siparisler[s]) > FARK]
-        if adimlar and rastgele.random() < 0.4:
+        zar = rastgele.random()
+        if adimlar and zar < 0.4:
             adim = rastgele.choice(adimlar)
             hedef = rastgele.choice([m for m in secenekler[adim] if m != makineler[adim]])
             yeni_makineler = {**makineler, adim: hedef}
             kimlik = adim[0]
             oneri = f"{siparisler[kimlik].urun.adimlar[adim[1]].islem} işim {hedef} makinesine geçsin"
         elif len(sira) > 1:
+            geciken = [s for s in sira if bitis[s] > siparisler[s].teslim + FARK]
             kimlik = rastgele.choice(geciken if geciken and rastgele.random() < 0.6 else sira)
             eski = sira.index(kimlik)
             yer = rastgele.choice([i for i in range(len(sira)) if i != eski])
-            yeni_sira = [s for s in sira if s != kimlik]
-            yeni_sira.insert(yer, kimlik)
-            oneri = (
-                f"{yeni_sira[yer + 1]} siparişinin önüne geçeyim"
-                if yer < eski
-                else f"{yeni_sira[yer - 1]} siparişinin arkasına geçeyim"
-            )
+            if zar < 0.6:  # iki sipariş yer değiştirir
+                yeni_sira = sira.copy()
+                yeni_sira[eski], yeni_sira[yer] = sira[yer], kimlik
+                oneri = f"{sira[yer]} siparişiyle yer değiştireyim"
+            else:
+                yeni_sira = [s for s in sira if s != kimlik]
+                yeni_sira.insert(yer, kimlik)
+                oneri = (
+                    f"{yeni_sira[yer + 1]} siparişinin önüne geçeyim"
+                    if yer < eski
+                    else f"{yeni_sira[yer - 1]} siparişinin arkasına geçeyim"
+                )
         else:
             break
 
-        sonuc = dene(yeni_sira, yeni_makineler)
-        kayip = sonuc.agirlikli_gecikme - son.agirlikli_gecikme
+        yeni_puan, yeni_bitis = dene(yeni_sira, yeni_makineler)
+        kayip = yeni_puan - puan
         oran = ILK_SICAKLIK * (SON_SICAKLIK / ILK_SICAKLIK) ** (deneme / en_cok)
         if kayip > 0 and rastgele.random() >= math.exp(-kayip / (oran * baslangic)):
             continue
-        sira, makineler, son = yeni_sira, yeni_makineler, sonuc
-        kazanc = en_iyi.agirlikli_gecikme - sonuc.agirlikli_gecikme
+        sira, makineler, puan, bitis = yeni_sira, yeni_makineler, yeni_puan, yeni_bitis
+        kazanc = en_iyi_puan - puan
         if kazanc > FARK:
             takaslar.append((kimlik, oneri, kazanc))
-            en_iyi, en_iyi_plan = sonuc, (sira, makineler)
+            en_iyi_puan, en_iyi_plan = puan, (sira, makineler)
 
+    if en_iyi_plan is not None:
+        en_iyi = simule_et(*en_iyi_plan)
+        if en_iyi.agirlikli_gecikme >= baslangic - FARK:
+            en_iyi_plan = None
     if en_iyi_plan is None:
         return TakasSonucu(deneme, ())
     sira, makineler = en_iyi_plan

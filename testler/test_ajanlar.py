@@ -28,7 +28,7 @@ def fabrika(makineler, siparisler):
 
 
 def calistir(f, arizalar, onay=lambda oneri: True):
-    koordinator = Koordinator(f, onay)
+    koordinator = Koordinator(f, onay, takas=500)
     sonuc = Simulasyon(f, arizalar=arizalar, yonetici=koordinator).calistir()
     return sonuc, koordinator.mesajlar
 
@@ -128,7 +128,7 @@ def test_takas_turu_plani_iyilestirir_ve_ongorusu_tutar():
             koordinator = Koordinator(fabrika, takas=takas)
             sonuc = Simulasyon(fabrika, arizalar=arizalar, yonetici=koordinator).calistir()
             kurallari_denetle(sonuc)
-            ongoru = koordinator.ongoruler[-1][1].agirlikli_gecikme
+            ongoru = koordinator.kararlar[-1].secilen.agirlikli_gecikme
             assert ongoru == pytest.approx(sonuc.agirlikli_gecikme)
             gecikme[takas] = sonuc.agirlikli_gecikme
             toplam[takas] += gecikme[takas]

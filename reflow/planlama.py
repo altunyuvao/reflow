@@ -21,6 +21,14 @@ def en_erken_biten(sim: Simulasyon, is_: Is, adaylar: list[Makine]) -> Makine:
 
 
 def sabit_plan(ilk_plan: Sonuc) -> AtamaKurali:
-    """Her işi, arızasız ilk planda yapıldığı makineye verir; arızaya tepki göstermez."""
+    """Her işi, arızasız ilk planda yapıldığı makineye verir; arızaya tepki göstermez.
+
+    Gün içinde gelen sipariş ilk planda yoktur, o basit kurala göre dağıtılır.
+    """
     makineler = {(k.is_.siparis.id, k.is_.adim_no): k.makine for k in ilk_plan.kayitlar}
-    return lambda sim, is_, adaylar: makineler[is_.siparis.id, is_.adim_no]
+
+    def kural(sim: Simulasyon, is_: Is, adaylar: list[Makine]) -> Makine:
+        planlanan = makineler.get((is_.siparis.id, is_.adim_no))
+        return planlanan or en_erken_biten(sim, is_, adaylar)
+
+    return kural

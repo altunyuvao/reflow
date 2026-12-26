@@ -18,6 +18,15 @@ class Ariza:
             raise ValueError("Arıza açılıştan önce başlayamaz ve süresi sıfırdan büyük olmalı")
 
 
+@dataclass(frozen=True)
+class Uzama:
+    """Süren bir tamirin beklenenden uzun süreceği o anda öğrenilir."""
+
+    makine_id: str
+    zaman: float
+    sure: float  # eklenen dakika
+
+
 def rastgele_arizalar(fabrika: Fabrika, tohum: int, adet: int = 2) -> tuple[Ariza, ...]:
     """Aynı tohum her zaman aynı arızaları üretir, böylece deneyler tekrarlanabilir."""
     rastgele = random.Random(tohum)
