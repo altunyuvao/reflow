@@ -163,13 +163,13 @@ class Oturum:
     def biten_siparisler(self) -> list[Siparis]:
         return [s for s in self.sonuc.fabrika.siparisler if self.sonuc.bitis(s) <= self.zaman]
 
-    def tepkisiz_gecikme(self) -> float:
-        """Aynı gün hiç yeniden planlama ve bakım yapılmasaydı ağırlıklı gecikme."""
+    def tepkisiz_gun(self) -> Sonuc:
+        """Aynı gün, hiç yeniden planlama ve bakım yapılmasaydı."""
         sabit = Simulasyon(
             self.fabrika, sabit_plan(self.ilk_plan), self.arizalar, omurler=self._omurler,
             uzamalar=self.uzamalar, gelenler=self.gelenler,
         )
-        return sabit.calistir().agirlikli_gecikme
+        return sabit.calistir()
 
     def risk(self, is_kaydi: Kayit) -> float:
         """Makinenin bu işi yaparken bozulma olasılığı."""

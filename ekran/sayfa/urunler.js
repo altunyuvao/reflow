@@ -19,6 +19,8 @@ const URUNLER = {
   "Şehir bisikleti": ["Bisiklet", BISIKLET],
   "Dağ bisikleti": ["Bisiklet", BISIKLET],
   "Çocuk bisikleti": ["Bisiklet", BISIKLET],
+  "Margarita": ["Margarita", '<path d="M12 21L3 6c5-4 13-4 18 0zM9 9h0M14 10h0M12 15h0"/>'],
+  "Karışık": ["Karışık", '<path d="M12 21L3 6c5-4 13-4 18 0zM5 9c4-3 10-3 14 0M10 12h0M14 13h0"/>'],
   "Limonata": ["Limonata", '<path d="M6 8h12l-2 13H8zM12 8l3-5h3"/>'],
   "Gazoz": ["Gazoz", '<path d="M10 3h4v4l2 4v10H8V11l2-4z"/>'],
   "Meyve suyu": ["Meyve", '<path d="M6 7h12v14H6zM6 7l2-4h8l2 4M6 13h12"/>'],

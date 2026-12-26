@@ -51,7 +51,7 @@ def test_gecikme_olacaksa_saat_onaya_kadar_durur(oturum):
     assert oturum.bekleyen is None
     assert oturum.sonuc.agirlikli_gecikme == pytest.approx(beklenen)
     gunu_bitir(oturum)
-    assert oturum.sonuc.agirlikli_gecikme < oturum.tepkisiz_gecikme()
+    assert oturum.sonuc.agirlikli_gecikme < oturum.tepkisiz_gun().agirlikli_gecikme
 
 
 def test_ret_siradaki_oneriyi_getirir(oturum):
