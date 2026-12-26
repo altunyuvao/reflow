@@ -1,84 +1,71 @@
 # ReFlow
 
-**Multi-agent factory rescheduling system.** When a machine breaks down, software agents negotiate a new production plan. A maintenance agent predicts failures and schedules repairs before they happen.
+**A multi-agent factory rescheduling system.** When a machine breaks down, a repair overruns or a rush order arrives, software agents negotiate a new production plan. A maintenance agent predicts failures and schedules repairs before they happen.
 
-Bir fabrikada makine bozulunca siparişler gecikmesin diye üretim planını yeniden kuran çok ajanlı bir sistem. Makineler iş için teklif verir, siparişler gecikmeye itiraz eder, bakım ajanı arızayı önceden tahmin eder, koordinatör karar verir. Bir sipariş gecikecekse son söz kullanıcınındır.
+Machines bid for work, orders object to delays, and a coordinator picks the plan. If any order would finish later than before, the user has the final say.
 
-**[Tarayıcıda dene: altunyuvao.github.io/reflow](https://altunyuvao.github.io/reflow/)** (kurulum gerekmez, ilk açılış 10-20 saniye sürer)
+**[Try it in your browser: altunyuvao.github.io/reflow](https://altunyuvao.github.io/reflow/)** (nothing to install; the first load takes 10-20 seconds; the interface is in Turkish)
 
-![ReFlow demosu: makine bozulur, ajanlar yeni plan önerir, kullanıcı onaylar](docs/demo.gif)
+![ReFlow demo: a machine breaks down, the agents propose a new plan, the user approves it](docs/demo.gif)
 
-> Bu bir simülasyondur. Gerçek makinelere bağlanmaz, örnek fabrikaların verileri kurgusaldır.
+> This is a simulation. It does not connect to real machines, and the data of the sample factories is fictional.
 
-## Neler yapabiliyor?
+## What it can do
 
-- **Makine bozulunca** işleri yeniden dağıtır ve planı iki küçük çizelgeyle gösterir: beklersek ne olur, ajanların planıyla ne olur.
-- **Tamir uzarsa** veya **araya acil sipariş girerse** planı yeniden kurar.
-- **Bozulmadan önce** riskli makineyi bakıma alır. Geçmiş arızalara bakarak tahminini düzeltir.
-- **Gün sonunda** her kararın gecikmeyi ne kadar azalttığını özetler.
-- **Kendi fabrikanı** ekrandaki formla kurabilirsin; kod veya YAML bilmek gerekmez.
+- **When a machine breaks down**, it redistributes the work and compares two small timelines: what happens if we wait, and what happens with the agents' plan.
+- **When a repair overruns** or **a rush order arrives**, it plans again.
+- **Before a failure**, it services risky machines. It corrects its predictions by learning from past failures.
+- **At the end of the day**, it shows how much delay each decision saved.
+- **You can build your own factory** with a form on the screen. No code or YAML needed.
 
-## Sonuçlar
+## Results
 
-Aynı kod, yalnızca ayar dosyası değiştirilerek altı farklı fabrikada çalışır. Ölçü **ağırlıklı gecikmedir**: her sipariş için `gecikme dakikası × öncelik` toplanır, düşük olan iyidir.
+The same code runs six different factories; only the configuration file changes. The metric is **weighted delay**: the sum of `minutes late × priority` over all orders. Lower is better.
 
-**Yeniden planlama:** fabrika başına 200 rastgele senaryo, her birinde 2 arıza.
+**Rescheduling:** 200 random scenarios per factory, each with 2 breakdowns.
 
-| Fabrika | İlk plana bağlı kal | Basit kural | Ajanlar | İlk plana göre |
+| Factory | Keep the original plan | Simple rule | Agents | vs. original plan |
 |---|---|---|---|---|
-| Mobilya (5 makine, 20 sipariş) | 775 | 553 | **389** | %50 daha az |
-| Tekstil (6 makine, 24 sipariş) | 599 | 355 | **206** | %66 daha az |
-| Gıda (7 makine, 24 sipariş) | 671 | 196 | **117** | %83 daha az |
-| Otomobil parçası (10 makine, 40 sipariş) | 489 | 138 | **75** | %85 daha az |
-| Bisiklet, montajlı (8 makine, 20 sipariş) | 389 | 176 | **111** | %71 daha az |
-| İçecek, sürekli akış (8 makine, 18 sipariş) | 566 | 184 | **104** | %82 daha az |
+| Furniture (5 machines, 20 orders) | 775 | 553 | **389** | 50% less |
+| Textiles (6 machines, 24 orders) | 599 | 355 | **206** | 66% less |
+| Food (7 machines, 24 orders) | 671 | 196 | **117** | 83% less |
+| Car parts (10 machines, 40 orders) | 489 | 138 | **75** | 85% less |
+| Bicycles, with assembly (8 machines, 20 orders) | 389 | 176 | **111** | 71% less |
+| Drinks, continuous flow (8 machines, 18 orders) | 566 | 184 | **104** | 82% less |
 
-**Zor günler:** fabrika başına 200 senaryo, her birinde 1 arıza, uzayan 1 tamir ve araya giren 1 acil sipariş.
+**Harder days:** 200 scenarios per factory, each with 1 breakdown, 1 repair overrun and 1 rush order.
 
-| Fabrika | İlk plana bağlı kal | Basit kural | Ajanlar | İlk plana göre |
+| Factory | Keep the original plan | Simple rule | Agents | vs. original plan |
 |---|---|---|---|---|
-| Mobilya (5 makine, 20 sipariş) | 1371 | 1111 | **762** | %44 daha az |
-| Tekstil (6 makine, 24 sipariş) | 1094 | 731 | **353** | %68 daha az |
-| Gıda (7 makine, 24 sipariş) | 1109 | 514 | **319** | %71 daha az |
-| Otomobil parçası (10 makine, 40 sipariş) | 981 | 307 | **152** | %85 daha az |
-| Bisiklet, montajlı (8 makine, 20 sipariş) | 876 | 506 | **308** | %65 daha az |
-| İçecek, sürekli akış (8 makine, 18 sipariş) | 892 | 400 | **214** | %76 daha az |
+| Furniture (5 machines, 20 orders) | 1371 | 1111 | **762** | 44% less |
+| Textiles (6 machines, 24 orders) | 1094 | 731 | **353** | 68% less |
+| Food (7 machines, 24 orders) | 1109 | 514 | **319** | 71% less |
+| Car parts (10 machines, 40 orders) | 981 | 307 | **152** | 85% less |
+| Bicycles, with assembly (8 machines, 20 orders) | 876 | 506 | **308** | 65% less |
+| Drinks, continuous flow (8 machines, 18 orders) | 892 | 400 | **214** | 76% less |
 
-**En iyi plana uzaklık:** aynı arıza anı OR-Tools CP-SAT ile de çözüldü. Fabrika başına 24 senaryo, her birinde 1 arıza, çözücüye en fazla 10 saniye.
+**Distance from the best plan:** the same breakdowns were also solved with OR-Tools CP-SAT. 24 scenarios per factory, 1 breakdown each, at most 10 seconds for the solver.
 
-| Fabrika | Basit kural | Ajanlar | OR-Tools | Ajanlar OR-Tools'a eşit |
+| Factory | Simple rule | Agents | OR-Tools | Agents match OR-Tools |
 |---|---|---|---|---|
-| Mobilya | 253,8 | 161,8 | **156,2** | 24 senaryonun 18'i |
-| Otomobil parçası | 35,7 | 21,4 | **20,0** | 24 senaryonun 20'si |
-| Bisiklet | 45,4 | 21,1 | **19,4** | 24 senaryonun 22'si |
+| Furniture | 253.8 | 161.8 | **156.2** | 18 of 24 scenarios |
+| Car parts | 35.7 | 21.4 | **20.0** | 20 of 24 scenarios |
+| Bicycles | 45.4 | 21.1 | **19.4** | 22 of 24 scenarios |
 
-Ajanlar bu deneyde ortalama 0,2-0,4 saniyede karar verdi. OR-Tools hâlâ %4-9 daha iyi; en iyi planı mobilyada 17, diğer ikisinde 23 senaryoda kanıtladı.
+The agents decided in 0.2-0.4 seconds on average. OR-Tools is still 4-9% better. It proved its plan optimal in 17 furniture scenarios and in 23 scenarios for each of the other two.
 
-**Bakım ajanı:** fabrika başına 48 rastgele gün. Tabloda bakım ajanı yokken ve varken oluşan gecikme var. Ajan, modelinin öğrendiği arızalarla da öğrenmediği arızalarla da sınandı.
+**Failure model:** on the quarter of the AI4I 2020 data held out from training (2,500 rows, 85 failures), it caught 67% of the failures, and 89% of its alarms were correct. Its average precision is 0.80 (random guessing would score 0.03).
 
-| Fabrika | Tanıdığı arızalar | Ömürler tahminden çok farklı | Aşınmayla ilgisiz arızalar |
-|---|---|---|---|
-| Mobilya | 164 → **8** | 206 → **120** | 329 → 345 |
-| Tekstil | 75 → **25** | 93 → **65** | 320 → 356 |
-| Gıda | 78 → **19** | 91 → **39** | 255 → 262 |
-| Otomobil parçası | 95 → **28** | 135 → **80** | 304 → 359 |
-| Bisiklet | 193 → **157** | 220 → **154** | 411 → 441 |
-| İçecek | 256 → **52** | 278 → **87** | 437 → 562 |
+### What these results do not show
 
-Arızalar aşınmaya bağlıysa bakım ajanı, tahmini tutmasa bile gecikmeyi azaltır. Arızalar tamamen rastgeleyse bakım boşa gider ve gecikme %3-29 artar. Kazanç en az bisiklet fabrikasında: orada 48 günün 13'ünde bakım yapmamak daha iyiydi.
+- All failures are simulated. The real value of the maintenance agent can only be measured with data from a real factory.
+- The agents do not always win. In the two-breakdown scenarios they did worse than the simple rule in 2 to 11 of 200 cases, depending on the factory, because they cannot foresee later events.
+- All proposals were approved automatically in the experiments.
+- The repair time given at the moment of a breakdown is an estimate; the agents only learn about an overrun when it is reported. Interrupted jobs restart from the beginning, and moving work between machines is assumed to take no time.
 
-**Arıza modeli:** AI4I 2020 verisinin eğitimde kullanılmayan dörtte birinde (2.500 satır, 85 arıza) arızaların %67'sini yakaladı, alarmlarının %89'u doğruydu. Ortalama kesinliği 0,80 (rastgele tahminde 0,03 olurdu).
+## Running it locally
 
-### Bu sonuçlar neyi göstermez?
-
-- Bütün arızalar benzetimdir. Bakım ajanının gerçek başarısı ancak gerçek bir fabrikanın verisiyle ölçülebilir.
-- Ajanlar her zaman kazanmaz. İki arızalı senaryolarda, fabrikaya göre 200'ün 2 ila 11'inde basit kuraldan kötü sonuç verdiler, çünkü sonraki olayları önceden bilmezler.
-- Deneylerde bütün öneriler otomatik onaylandı.
-- Tamir süresi arıza anında tahmin olarak verilir; uzarsa ajanlar bunu ancak uzadığı söylenince öğrenir. Yarım kalan işin baştan yapıldığı ve işlerin makineler arasında beklemeden taşındığı varsayılır.
-
-## Çalıştırma
-
-Python 3.10 veya üstü gerekir. PowerShell'de:
+Requires Python 3.10 or newer. In PowerShell:
 
 ```powershell
 python -m venv .venv
@@ -86,66 +73,70 @@ python -m venv .venv
 .venv\Scripts\python -m ekran
 ```
 
-Ekran tarayıcıda açılır ve kısa bir tanıtımla başlar. Günü başlatın, bir makineyi bozun veya acil sipariş ekleyin; ekran hangi işlerin ortada kaldığını ve her birinin neden başka makineye geçtiğini adım adım anlatır, sonunda planın uygulanıp uygulanmayacağına siz karar verirsiniz.
+The app opens in your browser and starts with a short tour. Start the day, then break a machine or add a rush order. The screen explains step by step which jobs were left without a machine and why each one moves, and then you decide whether to apply the plan.
 
-Komut satırından:
+From the command line (the output is in Turkish):
 
-| Komut (`.venv\Scripts\python -m reflow fabrikalar/mobilya.yaml` ile başlar) | Ne yapar? |
+| Command (starts with `.venv\Scripts\python -m reflow fabrikalar/mobilya.yaml`) | What it does |
 |---|---|
-| `--ariza M1 09:00 60 --konusma` | M1'i saat 09.00'da 60 dakika bozar, ajan mesajlarını gösterir |
-| `--deney 200` | Yeniden planlama deneyi |
-| `--olay-deneyi 200` | Uzayan tamir ve acil sipariş deneyi |
-| `--bakim-deneyi 48` | Bakım ajanı deneyi, üç arıza türüyle |
-| `--optimum 24` | OR-Tools karşılaştırması |
+| `--ariza M1 09:00 60 --konusma` | Breaks M1 at 09:00 for 60 minutes and shows the agents' messages |
+| `--deney 200` | Rescheduling experiment |
+| `--olay-deneyi 200` | Repair overrun and rush order experiment |
+| `--bakim-deneyi 48` | Maintenance agent experiment with three kinds of failures |
+| `--optimum 24` | Comparison with OR-Tools |
 
-Testler: `.venv\Scripts\python -m pytest`. Arıza modelini yeniden eğitmek için `python -m reflow.egitim`, sunucusuz siteyi hazırlamak için `python -m ekran.yayinla KLASOR` kullanılır. Yayındaki sitede aynı Python kodu [Pyodide](https://pyodide.org) ile ziyaretçinin tarayıcısında çalışır.
+- Tests: `.venv\Scripts\python -m pytest`
+- Retrain the failure model: `.venv\Scripts\python -m reflow.egitim`
+- Build the static site: `.venv\Scripts\python -m ekran.yayinla FOLDER`. On the published site, the same Python code runs in the visitor's browser through [Pyodide](https://pyodide.org).
 
-## Ajanlar nasıl karar veriyor?
+## How do the agents decide?
 
-Akış, Contract Net Protocol'e dayanır:
+The flow is based on the Contract Net Protocol:
 
-1. **Koordinatör**, ortada kalan işleri (bozulan makinenin işleri veya yeni gelen sipariş) uygun makinelere duyurur.
-2. **Makine ajanları** işi ne zaman bitireceklerini teklif eder.
-3. Koordinatör her teklifi fabrikanın bir kopyasında dener. **Sipariş ajanı** o teklifle ne kadar gecikeceğini bildirir. Bütün fabrikanın gecikmesi en az olan teklif kazanır.
-4. Hâlâ geciken siparişler öne alınmak ister. İstek yalnızca toplam gecikmeyi azaltıyorsa kabul edilir.
-5. **Takas turunda** siparişler sıralarını ve makinelerini değiştirmeyi önerir. En fazla 4.000 takas denenir, bulunan en iyi plan saklanır. Bu tur aslında merkezi bir aramadır: pazarlık hızlı ve açıklanabilir bir başlangıç planı verir, arama onu iyileştirir.
-6. Hiçbir sipariş daha geç bitmiyorsa plan otomatik uygulanır, yoksa **kullanıcıya** sorulur.
+1. The **coordinator** announces the affected jobs (those of the broken machine, or those of a new order) to the machines that can do them.
+2. **Machine agents** offer a finishing time for each job.
+3. The coordinator tries every offer on a copy of the factory. The **order agent** reports how late it would be. The offer with the lowest delay for the whole factory wins.
+4. Orders that are still late ask to be moved forward. The request is accepted only if it lowers the total delay.
+5. In the **swap round**, orders propose trading places and machines. Up to 4,000 swaps are tried and the best plan is kept. This round is really a central search: negotiation gives a fast, explainable starting plan, and the search improves it.
+6. If no order finishes later than before, the plan is applied automatically. Otherwise **the user** is asked.
 
-**Bakım ajanı**, riskli bir makine yeni işe başlamadan önce uyarır. Koordinatör "şimdi bakım yap" ile "devam et ve arızayı göze al" seçeneklerinin beklenen gecikmesini karşılaştırır. Sensörü olan makinelerde risk, AI4I verisiyle eğitilmiş modelden gelir; olmayanlarda son bakımdan beri geçen çalışma süresinden (Weibull) hesaplanır. Ajan geçmiş günlerden arızaların bu tahmine uyup uymadığını öğrenir; aşınmayla ilgisi yoksa bakım önermeyi bırakır.
+The **maintenance agent** raises a warning before a risky machine starts its next job. The coordinator compares the expected delay of servicing it now with that of carrying on and risking a failure. For machines with sensors, the risk comes from a model trained on the AI4I data; for the others, it is calculated from the running time since the last service (Weibull). The agent learns from past days whether failures really follow these predictions. If they have nothing to do with wear, it stops proposing maintenance.
 
-Kararlar kural, simülasyon ve makine öğrenmesiyle verilir; dil modeli kullanılmaz.
+Decisions are made with rules, simulation and machine learning. No language model is used.
 
-## Yeni fabrika eklemek
+## Adding a factory
 
-En kolayı ekrandaki **Kendi fabrikanı kur** sayfasıdır; fabrika tarayıcıda saklanır, YAML olarak indirilebilir. Kalıcı eklemek için `fabrikalar/` klasörüne YAML dosyası koymak yeterlidir; ekranda ve testlerde kendiliğinden görünür. Örnek olarak [mobilya.yaml](fabrikalar/mobilya.yaml) dosyasına bakın.
+The easiest way is the **Kendi fabrikanı kur** (build your own factory) page in the app. The factory is stored in your browser and can be downloaded as YAML. To add one permanently, put a YAML file in the `fabrikalar/` folder; the app and the tests pick it up automatically. See [mobilya.yaml](fabrikalar/mobilya.yaml) for an example.
 
-- `hazirlik`: ürün değişince gereken ayar süresi ([tekstil.yaml](fabrikalar/tekstil.yaml))
-- `en_cok_bekleme`: ürünün bozulmadan bekleyebileceği süre ([gida.yaml](fabrikalar/gida.yaml))
-- Birden fazla iş yapabilen makineler ([otomobil.yaml](fabrikalar/otomobil.yaml))
-- `once`: ayrı yapılan parçaların montajda birleşmesi ([bisiklet.yaml](fabrikalar/bisiklet.yaml))
-- `akis`: önceki adım bitmeden ürünün sonraki makineye akması ([icecek.yaml](fabrikalar/icecek.yaml))
+- `hazirlik`: setup time when a machine switches products ([tekstil.yaml](fabrikalar/tekstil.yaml))
+- `en_cok_bekleme`: how long a product can wait before it spoils ([gida.yaml](fabrikalar/gida.yaml))
+- Machines that can do more than one kind of job ([otomobil.yaml](fabrikalar/otomobil.yaml))
+- `once`: parts made separately and joined in assembly ([bisiklet.yaml](fabrikalar/bisiklet.yaml))
+- `akis`: the product flows to the next machine before the previous step ends ([icecek.yaml](fabrikalar/icecek.yaml))
 
-**Kapsam:** işleri adım adım makinelerden geçen, montajlı veya partiler hâlinde akan fabrikalar. Rafineri gibi hiç durmayan tesisler desteklenmez. `en_cok_bekleme`, montaj ve akışla birlikte kullanılamaz. OR-Tools karşılaştırması hazırlık, bekleme sınırı ve sürekli akış olan fabrikalarda çalışmaz.
+**Scope:** factories where work passes through machines step by step, with assembly or in flowing batches. Plants that never stop, such as refineries, are not supported. `en_cok_bekleme` cannot be combined with assembly or flow. The OR-Tools comparison does not work for factories with setup times, waiting limits or continuous flow.
 
-## Yapı
+## Project structure
 
-| Dosya | Görevi |
+File names and code identifiers are in Turkish.
+
+| File | Purpose |
 |---|---|
-| `fabrikalar/` | Fabrika tanımları |
-| `reflow/modeller.py`, `yukleyici.py` | Veri modelleri, YAML okuma ve hata denetimi |
-| `reflow/simulasyon.py` | Fabrikanın zaman içinde çalışması (SimPy) |
-| `reflow/planlama.py` | Basit atama kuralları |
-| `reflow/ajanlar.py` | Makine, sipariş ve bakım ajanları, koordinatör, mesajlar |
-| `reflow/takas.py`, `hizli.py` | Takas turu ve planları hızlı hesaplama |
-| `reflow/tahmin.py`, `egitim.py` | Arıza riski, geçmişten öğrenme ve modelin eğitimi (scikit-learn) |
-| `reflow/arizalar.py` | Elle verilen, rastgele ve aşınmaya bağlı arızalar, uzayan tamir |
-| `reflow/karsilastirma.py`, `optimum.py` | Deneyler ve OR-Tools karşılaştırması |
-| `reflow/oturum.py` | Ekranda izlenen gün: saat, arızalar ve kullanıcı kararları |
-| `ekran/gun.py` | Ekranın Python tarafı: istekleri denetler, günü yürütür |
-| `ekran/sunucu.py`, `yayinla.py` | Yerel sunucu (FastAPI) ve sunucusuz site |
-| `ekran/sayfa/` | Canlı fabrika ekranı (HTML, CSS, JavaScript); yalnızca gösterir, karar vermez |
-| `testler/` | Otomatik testler |
+| `fabrikalar/` | Factory definitions |
+| `reflow/modeller.py`, `yukleyici.py` | Data models, YAML loading and validation |
+| `reflow/simulasyon.py` | Runs the factory over time (SimPy) |
+| `reflow/planlama.py` | Simple dispatching rules |
+| `reflow/ajanlar.py` | Machine, order and maintenance agents, coordinator, messages |
+| `reflow/takas.py`, `hizli.py` | Swap round and fast plan evaluation |
+| `reflow/tahmin.py`, `egitim.py` | Failure risk, learning from history, model training (scikit-learn) |
+| `reflow/arizalar.py` | Manual, random and wear-based failures, repair overruns |
+| `reflow/karsilastirma.py`, `optimum.py` | Experiments and the OR-Tools comparison |
+| `reflow/oturum.py` | The day shown on screen: clock, events and user decisions |
+| `ekran/gun.py` | Python side of the app: validates requests and runs the day |
+| `ekran/sunucu.py`, `yayinla.py` | Local server (FastAPI) and the static site builder |
+| `ekran/sayfa/` | The live factory screen (HTML, CSS, JavaScript); it only displays, it makes no decisions |
+| `testler/` | Automated tests |
 
-## Veri
+## Data
 
-[AI4I 2020 Predictive Maintenance Dataset](https://doi.org/10.24432/C5HS5C), UCI Machine Learning Repository, CC BY 4.0. Yapay olarak üretilmiş bir veri setidir.
+[AI4I 2020 Predictive Maintenance Dataset](https://doi.org/10.24432/C5HS5C), UCI Machine Learning Repository, CC BY 4.0. It is a synthetic dataset.
