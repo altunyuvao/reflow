@@ -11,7 +11,11 @@ const saatYaz = (dk) => `${String(Math.floor(dk / 60) % 24).padStart(2, "0")}:${
 const dakikaOku = (saat) => { const [s, d] = saat.split(":").map(Number); return s * 60 + d; };
 
 export function kayitlar() {
-  try { return JSON.parse(localStorage.getItem(DEPO)) ?? []; } catch { return []; }
+  // Bozulmuş bir kayıt sayfanın açılmasını engellemesin.
+  try {
+    const liste = JSON.parse(localStorage.getItem(DEPO));
+    return Array.isArray(liste) ? liste.filter((k) => k?.id && ["makineler", "urunler", "siparisler"].every((a) => Array.isArray(k.tanim?.[a]))) : [];
+  } catch { return []; }
 }
 function kaydet(liste) {
   try { localStorage.setItem(DEPO, JSON.stringify(liste)); } catch { /* kayıt kapalıysa bu ziyarette kalır */ }
@@ -220,7 +224,9 @@ async function yukle(e) {
   e.target.value = "";
   if (!dosya) return;
   try {
-    f = formaCevir(await iste("yaml-oku", { metin: await dosya.text() }));
+    const metin = await dosya.text();
+    if (!metin.trim()) throw new Error("Dosya boş");
+    f = formaCevir(await iste("yaml-oku", { metin }));
     ciz();
   } catch (hata) { bildir(hata.message); }
 }
