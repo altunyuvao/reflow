@@ -36,7 +36,7 @@ from .simulasyon import Durum, Durus, Plan, Simulasyon, Sonuc, art_arda_sure, si
 from .takas import FARK, TAKAS_DENEMESI, TakasSonucu, takas_et, yerlestir
 
 if TYPE_CHECKING:
-    from .tahmin import RiskTahmini
+    from .tahmin import Tahmin
 
 RISK_ESIGI = 0.05  # bakım ajanı bundan düşük riskte ses çıkarmaz
 
@@ -135,7 +135,7 @@ class SiparisAjani:
 
 
 class BakimAjani:
-    def __init__(self, tahmin: RiskTahmini):
+    def __init__(self, tahmin: Tahmin):
         self._tahmin = tahmin
         self.susturulan: set[str] = set()  # kullanıcının bakımını reddettiği makineler
 
@@ -154,7 +154,7 @@ class Koordinator:
         self,
         fabrika: Fabrika,
         onay: Onay = lambda oneri: True,
-        risk: RiskTahmini | None = None,
+        risk: Tahmin | None = None,
         takas: int = TAKAS_DENEMESI,
         bellek: dict[tuple, TakasSonucu] | None = None,
     ):

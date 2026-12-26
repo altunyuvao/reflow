@@ -12,7 +12,7 @@ from .modeller import Fabrika
 from .planlama import sabit_plan
 from .simulasyon import Simulasyon, Sonuc
 from .takas import TAKAS_DENEMESI
-from .tahmin import RiskTahmini, varsayilan_tahmin
+from .tahmin import Gozlem, OgrenenTahmin, Tahmin, varsayilan_tahmin
 
 
 @dataclass(frozen=True)
@@ -72,12 +72,40 @@ class GunOzeti:
 def bakim_deneyi(
     fabrika: Fabrika, adet: int, dunya: str = "bilinen"
 ) -> list[tuple[GunOzeti, GunOzeti]]:
-    """Bakım ajanı olmadan ve onunla geçen günler; `dunya` için bkz. arizalar.DUNYALAR."""
-    return _paralel(partial(_bakim_senaryosu, fabrika, varsayilan_tahmin(), dunya), adet)
+    """Bakım ajanı olmadan ve onunla geçen günler; `dunya` için bkz. arizalar.DUNYALAR.
+
+    Ajan, deneyden önce aynı dünyada geçmiş günlerden arızaların nasıl olduğunu öğrenir.
+    """
+    tahmin = OgrenenTahmin(varsayilan_tahmin(), gecmisi_topla(fabrika, dunya))
+    return _paralel(partial(_bakim_senaryosu, fabrika, tahmin, dunya), adet)
+
+
+GECMIS_GUN = 30
+
+
+def gecmisi_topla(fabrika: Fabrika, dunya: str, gun: int = GECMIS_GUN) -> list[Gozlem]:
+    """Bakım yapılmayan geçmiş günlerde her makinenin işleri. Deney günleriyle çakışmaz."""
+    gozlemler = []
+    for tohum in range(1_000_000, 1_000_000 + gun):
+        f = rastgele_sabah(fabrika, tohum)
+        omurler, arizalar = gunun_arizalari(f, tohum, dunya)
+        sonuc = Simulasyon(f, arizalar=arizalar, omurler=omurler).calistir()
+        for m in f.makineler:
+            asinma = m.asinma
+            isler = [(k.baslangic, k.is_.sure(m), False) for k in sonuc.kayitlar if k.makine is m]
+            yarim = {k.bitis: k for k in sonuc.yarim_kalanlar if k.makine is m}
+            for d in sonuc.duruslar:
+                if d.makine_id == m.id and d.baslangic < sonuc.toplam_sure:
+                    k = yarim.get(d.baslangic)  # boştayken de bozulmuş olabilir
+                    isler.append((d.baslangic, k.is_.sure(m) if k else 1.0, True))
+            for _, sure, bozuldu in sorted(isler):
+                gozlemler.append(Gozlem(m, asinma, sure, bozuldu))
+                asinma = 0.0 if bozuldu else asinma + sure
+    return gozlemler
 
 
 def _bakim_senaryosu(
-    fabrika: Fabrika, tahmin: RiskTahmini, dunya: str, tohum: int
+    fabrika: Fabrika, tahmin: Tahmin, dunya: str, tohum: int
 ) -> tuple[GunOzeti, GunOzeti]:
     fabrika = rastgele_sabah(fabrika, tohum)
     omurler, arizalar = gunun_arizalari(fabrika, tohum, dunya)

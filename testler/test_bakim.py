@@ -7,7 +7,9 @@ from denetim import kurallari_denetle
 from reflow.ajanlar import Koordinator, Tur
 from reflow.arizalar import DUNYALAR, gercek_omurler, gunun_arizalari, rastgele_sabah
 from reflow.simulasyon import Simulasyon
-from reflow.tahmin import modeli_degerlendir, varsayilan_tahmin
+from reflow.egitim import model_olustur, modeli_degerlendir, veriyi_oku
+from reflow.karsilastirma import gecmisi_topla
+from reflow.tahmin import OgrenenTahmin, varsayilan_tahmin
 from reflow.yukleyici import fabrika_olustur, fabrika_yukle
 
 FABRIKALAR = sorted((Path(__file__).parent.parent / "fabrikalar").glob("*.yaml"))
@@ -87,6 +89,24 @@ def test_model_gormedigi_veride_ise_yarar():
     assert olcum["ortalama kesinlik"] > 0.7  # rastgele tahminde 0,034 olurdu
 
 
+def test_kayitli_model_egitilenle_ayni():
+    x, y = veriyi_oku()
+    model = model_olustur().fit(x, y)
+    tahmin = varsayilan_tahmin()
+    beklenen = model.predict_proba(x[::97])[:, 1]
+    assert [tahmin._modelle(list(s)) for s in x[::97]] == pytest.approx(list(beklenen))
+
+
+def test_gecmisten_arizalarin_rastgele_oldugu_ogrenilir():
+    f = fabrika_yukle(FABRIKALAR[0].parent / "tekstil.yaml")
+    guven = {
+        dunya: 1 - OgrenenTahmin(varsayilan_tahmin(), gecmisi_topla(f, dunya)).rastgelelik
+        for dunya in DUNYALAR
+    }
+    assert guven["bilinen"] > 0.9
+    assert guven["rastgele"] < 0.1
+
+
 @pytest.mark.parametrize("yol", FABRIKALAR, ids=lambda yol: yol.stem)
 def test_asinma_ve_bakimla_kurallar_bozulmaz(yol):
     for tohum in range(8):
@@ -107,4 +127,5 @@ def test_bakim_ajani_tanimadigi_arizalarda_da_kurallara_uyar(dunya):
     sonuc = Simulasyon(f, arizalar=arizalar, omurler=omurler, yonetici=koordinator).calistir()
     kurallari_denetle(sonuc)
     # Rastgele arızaları bakım önleyemez, hepsi yine olur.
-    assert sum(not d.bakim for d in sonuc.duruslar) >= len(arizalar)
+    oncekiler = [a for a in arizalar if a.baslangic < sonuc.toplam_sure]
+    assert sum(not d.bakim for d in sonuc.duruslar) >= len(oncekiler)

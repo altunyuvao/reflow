@@ -74,6 +74,7 @@ DUNYALAR = {
     "kaymis": "Ömürler tahminden çok farklı",
     "rastgele": "Aşınmayla ilgisiz arızalar",
 }
+ORNEK_SABAH = 40
 KAYMA = 0.6  # kalan ömür exp(N(0, 0.6)) ile çarpılır: çoğu gün 0,5 ile 2 kat arası
 
 
@@ -91,12 +92,22 @@ def gunun_arizalari(
             for m in fabrika.makineler
             if m.id in omurler
         }, ()
-    # Bakım bu arızaları önleyemez: aynı sıklıkta ama tamamen rastgele anlarda olurlar.
-    arizalar = [
-        Ariza(m.id, rastgele.expovariate(1 / max(1.0, omurler[m.id] - m.asinma)), m.tamir_suresi)
-        for m in fabrika.makineler
-        if m.id in omurler
-    ]
+    # Bakım bu arızaları önleyemez: ortalama aynı sıklıkta ama tamamen rastgele olurlar.
+    # Sıklık bugünkü aşınmadan değil, birçok sabahın ortalamasından gelir.
+    kalan = dict.fromkeys(omurler, 0.0)
+    for no in range(ORNEK_SABAH):
+        sabah = rastgele_sabah(fabrika, no)
+        asinmalar = {m.id: m.asinma for m in sabah.makineler}
+        for kimlik, omur in gercek_omurler(sabah, no).items():
+            kalan[kimlik] += (omur - asinmalar[kimlik]) / ORNEK_SABAH
+    son = 2 * max(s.teslim for s in fabrika.siparisler)
+    arizalar = []
+    for m in fabrika.makineler:
+        if m.id not in omurler:
+            continue
+        an = 0.0  # tamir edilen makine de aynı olasılıkla yeniden bozulabilir
+        while (an := an + rastgele.expovariate(1 / max(1.0, kalan[m.id]))) < son:
+            arizalar.append(Ariza(m.id, an, m.tamir_suresi))
     return {}, tuple(arizalar)
 
 
