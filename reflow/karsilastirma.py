@@ -1,14 +1,15 @@
 """Yöntemleri aynı günlerde karşılaştıran deneyler."""
 
 import os
+import random
 from collections.abc import Iterable
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from functools import partial
 
 from .ajanlar import Koordinator, Mesaj, Onay
-from .arizalar import Ariza, gunun_arizalari, rastgele_arizalar, rastgele_sabah
-from .modeller import Fabrika
+from .arizalar import Ariza, Uzama, gunun_arizalari, rastgele_arizalar, rastgele_sabah
+from .modeller import Fabrika, Siparis
 from .planlama import sabit_plan
 from .simulasyon import Simulasyon, Sonuc
 from .takas import TAKAS_DENEMESI
@@ -29,15 +30,18 @@ def karsilastir(
     arizalar: Iterable[Ariza],
     onay: Onay = lambda oneri: True,
     takas: int = TAKAS_DENEMESI,
+    uzamalar: tuple[Uzama, ...] = (),
+    gelenler: tuple[Siparis, ...] = (),
 ) -> Karsilastirma:
     arizalar = tuple(arizalar)
+    olaylar = {"arizalar": arizalar, "uzamalar": uzamalar, "gelenler": gelenler}
     ilk_plan = Simulasyon(fabrika).calistir()
     koordinator = Koordinator(fabrika, onay, takas=takas)
     return Karsilastirma(
         arizalar,
-        Simulasyon(fabrika, sabit_plan(ilk_plan), arizalar).calistir(),
-        Simulasyon(fabrika, arizalar=arizalar).calistir(),
-        Simulasyon(fabrika, arizalar=arizalar, yonetici=koordinator).calistir(),
+        Simulasyon(fabrika, sabit_plan(ilk_plan), **olaylar).calistir(),
+        Simulasyon(fabrika, **olaylar).calistir(),
+        Simulasyon(fabrika, **olaylar, yonetici=koordinator).calistir(),
         tuple(koordinator.mesajlar),
     )
 
@@ -59,6 +63,26 @@ def _paralel(senaryo, adet: int) -> list:
 
 def _senaryo(fabrika: Fabrika, tohum: int) -> tuple[float, float, float]:
     k = karsilastir(fabrika, rastgele_arizalar(fabrika, tohum))
+    return tuple(s.agirlikli_gecikme for s in (k.sabit, k.kural, k.ajan))
+
+
+def olay_deneyi(fabrika: Fabrika, adet: int) -> list[tuple[float, float, float]]:
+    """`deney` gibi, ama her günde uzayan bir tamir ve acil bir sipariş vardır."""
+    return _paralel(partial(_olayli_senaryo, fabrika), adet)
+
+
+def _olayli_senaryo(fabrika: Fabrika, tohum: int) -> tuple[float, float, float]:
+    rastgele = random.Random(tohum)
+    yarisi = int(max(s.teslim for s in fabrika.siparisler)) // 2
+    makine = rastgele.choice(fabrika.makineler).id
+    ariza = Ariza(makine, rastgele.randint(0, yarisi), rastgele.randint(30, 90))
+    # Tamirin uzayacağı, bitmesine az kala öğrenilir.
+    uzama = Uzama(makine, ariza.baslangic + ariza.sure * 0.8, rastgele.randint(30, 90))
+    urun = rastgele.choice(list(dict.fromkeys(s.urun for s in fabrika.siparisler)))
+    gelis = rastgele.randint(0, yarisi)
+    teslim = gelis + 2 * sum(a.sure for a in urun.adimlar)
+    acil = Siparis("ACIL", urun, teslim, 3, gelis=gelis)
+    k = karsilastir(fabrika, [ariza], uzamalar=(uzama,), gelenler=(acil,))
     return tuple(s.agirlikli_gecikme for s in (k.sabit, k.kural, k.ajan))
 
 

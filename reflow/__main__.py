@@ -3,6 +3,7 @@
 python -m reflow fabrikalar/mobilya.yaml                       arızasız gün
 python -m reflow fabrikalar/mobilya.yaml --ariza M1 09:00 60   M1 saat 09:00'da 60 dk bozulur
 python -m reflow fabrikalar/mobilya.yaml --deney 500           500 rastgele arıza senaryosu
+python -m reflow fabrikalar/mobilya.yaml --olay-deneyi 200     uzayan tamir ve acil sipariş
 python -m reflow fabrikalar/mobilya.yaml --bakim-deneyi 500    bakım ajanının etkisi
 python -m reflow fabrikalar/mobilya.yaml --optimum 24          OR-Tools ile karşılaştırma
 
@@ -15,7 +16,7 @@ import sys
 
 from .ajanlar import Mesaj, Oneri
 from .arizalar import DUNYALAR, Ariza
-from .karsilastirma import GunOzeti, Karsilastirma, bakim_deneyi, deney, karsilastir
+from .karsilastirma import GunOzeti, Karsilastirma, bakim_deneyi, deney, karsilastir, olay_deneyi
 from .modeller import Fabrika
 from .simulasyon import Simulasyon, Sonuc
 from .yukleyici import FabrikaHatasi, fabrika_yukle, saat_coz
@@ -66,11 +67,11 @@ def konusma_raporu(fabrika: Fabrika, mesajlar: tuple[Mesaj, ...]) -> str:
     )
 
 
-def deney_raporu(gecikmeler: list[tuple[float, float, float]]) -> str:
+def deney_raporu(gecikmeler: list[tuple[float, float, float]], olaylar: str) -> str:
     adet = len(gecikmeler)
     sabit, kural, ajan = (sum(sutun) / adet for sutun in zip(*gecikmeler))
     satirlar = [
-        f"{adet} rastgele senaryo, her birinde 2 arıza",
+        f"{adet} rastgele senaryo, her birinde {olaylar}",
         "Ortalama ağırlıklı gecikme",
         f"  İlk plan     {sabit:.0f}",
         f"  Basit kural  {kural:.0f}",
@@ -174,10 +175,16 @@ def main() -> int:
     secim.add_argument("--deney", type=int, metavar="ADET", help="rastgele arıza senaryoları dene")
     ayristirici.add_argument("--onayla", action="store_true", help="planları sormadan onayla")
     ayristirici.add_argument("--konusma", action="store_true", help="ajan mesajlarını göster")
+    secim.add_argument(
+        "--olay-deneyi", type=int, metavar="ADET", help="uzayan tamir ve acil sipariş dene"
+    )
     secim.add_argument("--bakim-deneyi", type=int, metavar="ADET", help="bakım ajanını ölç")
     secim.add_argument("--optimum", type=int, metavar="ADET", help="OR-Tools ile karşılaştır")
     secenekler = ayristirici.parse_args()
-    for adet in (secenekler.deney, secenekler.bakim_deneyi, secenekler.optimum):
+    sayilar = (
+        secenekler.deney, secenekler.olay_deneyi, secenekler.bakim_deneyi, secenekler.optimum
+    )
+    for adet in sayilar:
         if adet is not None and adet < 1:
             ayristirici.error("senaryo sayısı en az 1 olmalı")
 
@@ -185,7 +192,10 @@ def main() -> int:
         fabrika = fabrika_yukle(secenekler.fabrika)
         baslik = f"{fabrika.ad}: {len(fabrika.makineler)} makine, {len(fabrika.siparisler)} sipariş\n"
         if secenekler.deney:
-            metin = deney_raporu(deney(fabrika, secenekler.deney))
+            metin = deney_raporu(deney(fabrika, secenekler.deney), "2 arıza")
+        elif secenekler.olay_deneyi:
+            gecikmeler = olay_deneyi(fabrika, secenekler.olay_deneyi)
+            metin = deney_raporu(gecikmeler, "1 arıza, 1 uzayan tamir, 1 acil sipariş")
         elif secenekler.bakim_deneyi:
             metin = "\n\n".join(
                 f"{aciklama}\n{bakim_raporu(bakim_deneyi(fabrika, secenekler.bakim_deneyi, dunya))}"
