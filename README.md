@@ -54,6 +54,19 @@ The same code runs six different factories; only the configuration file changes.
 
 The agents decided in 0.2-0.4 seconds on average. OR-Tools is still 4-9% better. It proved its plan optimal in 17 furniture scenarios and in 23 scenarios for each of the other two.
 
+**Maintenance agent:** 48 random days per factory. Each cell shows the weighted delay without → with the agent. Before the test, the agent sees 30 past days without maintenance from the same kind of world and learns how failures behave there.
+
+| Factory | Failures it knows | Lifetimes far from the prediction | Failures unrelated to wear |
+|---|---|---|---|
+| Furniture | 168 → **7** | 196 → **15** | 568 → 568 |
+| Textiles | 69 → **23** | 95 → **38** | 494 → 494 |
+| Food | 76 → **19** | 84 → **20** | 432 → 432 |
+| Car parts | 78 → **25** | 88 → **23** | 556 → 556 |
+| Bicycles | 178 → **147** | 211 → **150** | 792 → 792 |
+| Drinks | 247 → **49** | 266 → **89** | 744 → 744 |
+
+When failures depend on wear, the agent reduces delay by 17-96%, even if lifetimes are far from what its model predicts. When failures are purely random, it recognises this and proposes no maintenance, so it neither helps nor harms. The gain is smallest in the bicycle factory: with failures the agent knows, skipping maintenance was better on 15 of the 48 days.
+
 **Failure model:** on the quarter of the AI4I 2020 data held out from training (2,500 rows, 85 failures), it caught 67% of the failures, and 89% of its alarms were correct. Its average precision is 0.80 (random guessing would score 0.03).
 
 ### What these results do not show
