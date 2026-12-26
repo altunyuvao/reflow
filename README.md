@@ -33,6 +33,17 @@ Aynı kod, yalnızca ayar dosyası değiştirilerek altı farklı fabrikada çal
 | Bisiklet, montajlı (8 makine, 20 sipariş) | 389 | 176 | **111** | %71 daha az |
 | İçecek, sürekli akış (8 makine, 18 sipariş) | 566 | 184 | **104** | %82 daha az |
 
+**Zor günler:** fabrika başına 200 senaryo, her birinde 1 arıza, uzayan 1 tamir ve araya giren 1 acil sipariş.
+
+| Fabrika | İlk plana bağlı kal | Basit kural | Ajanlar | İlk plana göre |
+|---|---|---|---|---|
+| Mobilya (5 makine, 20 sipariş) | 1371 | 1111 | **762** | %44 daha az |
+| Tekstil (6 makine, 24 sipariş) | 1094 | 731 | **353** | %68 daha az |
+| Gıda (7 makine, 24 sipariş) | 1109 | 514 | **319** | %71 daha az |
+| Otomobil parçası (10 makine, 40 sipariş) | 981 | 307 | **152** | %85 daha az |
+| Bisiklet, montajlı (8 makine, 20 sipariş) | 876 | 506 | **308** | %65 daha az |
+| İçecek, sürekli akış (8 makine, 18 sipariş) | 892 | 400 | **214** | %76 daha az |
+
 **En iyi plana uzaklık:** aynı arıza anı OR-Tools CP-SAT ile de çözüldü. Fabrika başına 24 senaryo, her birinde 1 arıza, çözücüye en fazla 10 saniye.
 
 | Fabrika | Basit kural | Ajanlar | OR-Tools | Ajanlar OR-Tools'a eşit |
@@ -61,7 +72,7 @@ Arızalar aşınmaya bağlıysa bakım ajanı, tahmini tutmasa bile gecikmeyi az
 ### Bu sonuçlar neyi göstermez?
 
 - Bütün arızalar benzetimdir. Bakım ajanının gerçek başarısı ancak gerçek bir fabrikanın verisiyle ölçülebilir.
-- Ajanlar her zaman kazanmaz. İki arızalı senaryolarda, fabrikaya göre 200'ün 2 ila 11'inde basit kuraldan kötü sonuç verdiler, çünkü ikinci arızayı önceden bilmezler.
+- Ajanlar her zaman kazanmaz. İki arızalı senaryolarda, fabrikaya göre 200'ün 2 ila 11'inde basit kuraldan kötü sonuç verdiler, çünkü sonraki olayları önceden bilmezler.
 - Deneylerde bütün öneriler otomatik onaylandı.
 - Tamir süresi arıza anında tahmin olarak verilir; uzarsa ajanlar bunu ancak uzadığı söylenince öğrenir. Yarım kalan işin baştan yapıldığı ve işlerin makineler arasında beklemeden taşındığı varsayılır.
 
