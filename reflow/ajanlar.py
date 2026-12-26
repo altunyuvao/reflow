@@ -83,6 +83,7 @@ class Oneri:
     gecikme_artisi: dict[Siparis, float]  # arızasız ve bakımsız güne göre, dakika
     secenekler: tuple[tuple[str, float], ...]  # (ad, ağırlıklı gecikme), iyiden kötüye
     risk: float | None = None  # bakım önerisinde: bakım yapılmazsa bozulma olasılığı
+    bekleme: Sonuc | None = None  # arızada: bütün işler tamiri beklerse gün nasıl biter
 
 
 Onay = Callable[[Oneri], bool]
@@ -168,7 +169,10 @@ class Koordinator:
         neden = f"{ariza.makine_id} bozuldu"
         adaylar = self._planlari_hazirla(sonra, etkilenen, ariza.makine_id, "Tamiri bekle")
         kimlik = ("ariza", ariza.makine_id, round(sonra.zaman, 6))
-        karar = self._karar_ver(adaylar, self._ongor(once), kimlik, neden)
+        # Bekleme planı ayrı bir aday değilse teklif planıyla aynıdır.
+        planlar = {baslik: tahmin for baslik, _, tahmin in adaylar}
+        bekleme = planlar.get("Tamiri bekle", planlar["Teklifler"])
+        karar = self._karar_ver(adaylar, self._ongor(once), kimlik, neden, bekleme=bekleme)
         if karar is None:  # bütün öneriler reddedildi
             bekle = self._bekleme_plani(sonra, etkilenen, ariza.makine_id)
             karar = bekle, self._dene(sonra, bekle)
@@ -366,6 +370,7 @@ class Koordinator:
         neden: str,
         diger: tuple[tuple[str, float], ...] = (),
         risk: float | None = None,
+        bekleme: Sonuc | None = None,
     ) -> tuple[Plan, Sonuc] | None:
         """Önerileri iyiden kötüye sunar; hepsi reddedilirse None döner."""
         secenekler = (*((b, t.agirlikli_gecikme) for b, _, t in adaylar), *diger)
@@ -388,7 +393,7 @@ class Koordinator:
             )
             oneri = Oneri(
                 (*kimlik, baslik), self._zaman, neden, baslik, plan, tahmin, artis, secenekler,
-                risk,
+                risk, bekleme,
             )
             if self._onay(oneri):
                 self._yaz("Kullanıcı", "Koordinatör", Tur.ONAY, baslik)

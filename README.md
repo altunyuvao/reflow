@@ -63,7 +63,7 @@ python -m venv .venv
 .venv\Scripts\python -m ekran
 ```
 
-Ekran tarayıcıda açılır ve kısa bir tanıtımla başlar. Günü başlatın, bir makineye tıklayıp bozun; sarı oklar ajanların önerisini gösterir, uygulanıp uygulanmayacağına siz karar verirsiniz.
+Ekran tarayıcıda açılır ve kısa bir tanıtımla başlar. Günü başlatın, bir makineye tıklayıp bozun; ekran hangi işlerin ortada kaldığını ve her birinin neden başka makineye geçtiğini adım adım anlatır, sonunda planın uygulanıp uygulanmayacağına siz karar verirsiniz.
 
 Komut satırından:
 

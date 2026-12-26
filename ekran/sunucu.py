@@ -118,6 +118,7 @@ def _fabrika(f: Fabrika) -> dict:
                 "id": m.id,
                 "ad": m.ad,
                 "islemler": sorted(m.hizlar, key=sira.get),
+                "tamir": m.tamir_suresi,
                 "asama": min(sira[i] for i in m.hizlar),
             }
             for m in f.makineler
@@ -222,7 +223,11 @@ def _oneri(o: Oturum) -> dict:
         "sure": durus.bitis - oneri.zaman,
         "bitis": durus.bitis,
         "risk": oneri.risk,
-        "bekleyen": list(oneri.plan.atamalar.values()).count(makine_id),
+        "bekleme": oneri.bekleme
+        and {
+            "isler": _isler(o, oneri.bekleme),
+            "gecikme": {s.id: oneri.bekleme.gecikme(s) for s in oneri.bekleme.geciken_siparisler},
+        },
         "yeniSira": bool(oneri.plan.one_alinan),
         "gecikecek": [
             {"siparis": s.id, "urun": s.urun.ad, "oncelik": s.oncelik, "dakika": dk}

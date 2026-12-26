@@ -41,6 +41,9 @@ def test_gun_sonuna_kadar_oynar(istemci, fabrika, onay):
         if durum["oneri"]:
             oneri = durum["oneri"]
             assert oneri["gecikecek"] and oneri["sure"] > 0
+            if oneri["tur"] == "ariza":  # ekran "beklersek ne olur?" sorusunu bundan yanıtlar
+                kalan = {(x["siparis"], x["adim"]) for x in durum["isler"]}
+                assert {(x["siparis"], x["adim"]) for x in oneri["bekleme"]["isler"]} == kalan
             puanlar = {s["ad"]: s["puan"] for s in oneri["secenekler"]}
             assert puanlar[oneri["baslik"]] == pytest.approx(durum["puan"])
             durum = gonder(istemci, "karar", onay=onay)
