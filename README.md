@@ -26,12 +26,12 @@ Aynı kod, yalnızca ayar dosyası değiştirilerek altı farklı fabrikada çal
 
 | Fabrika | İlk plana bağlı kal | Basit kural | Ajanlar | İlk plana göre |
 |---|---|---|---|---|
-| Mobilya (5 makine, 20 sipariş) | 775 | 553 | **404** | %48 daha az |
-| Tekstil (6 makine, 24 sipariş) | 599 | 355 | **211** | %65 daha az |
-| Gıda (7 makine, 24 sipariş) | 671 | 196 | **112** | %83 daha az |
-| Otomobil parçası (10 makine, 40 sipariş) | 489 | 138 | **81** | %83 daha az |
-| Bisiklet, montajlı (8 makine, 20 sipariş) | 389 | 176 | **114** | %71 daha az |
-| İçecek, sürekli akış (8 makine, 18 sipariş) | 566 | 184 | **109** | %81 daha az |
+| Mobilya (5 makine, 20 sipariş) | 775 | 553 | **389** | %50 daha az |
+| Tekstil (6 makine, 24 sipariş) | 599 | 355 | **206** | %66 daha az |
+| Gıda (7 makine, 24 sipariş) | 671 | 196 | **117** | %83 daha az |
+| Otomobil parçası (10 makine, 40 sipariş) | 489 | 138 | **75** | %85 daha az |
+| Bisiklet, montajlı (8 makine, 20 sipariş) | 389 | 176 | **111** | %71 daha az |
+| İçecek, sürekli akış (8 makine, 18 sipariş) | 566 | 184 | **104** | %82 daha az |
 
 **En iyi plana uzaklık:** aynı arıza anı OR-Tools CP-SAT ile de çözüldü. Fabrika başına 24 senaryo, her birinde 1 arıza, çözücüye en fazla 10 saniye.
 
@@ -61,7 +61,7 @@ Arızalar aşınmaya bağlıysa bakım ajanı, tahmini tutmasa bile gecikmeyi az
 ### Bu sonuçlar neyi göstermez?
 
 - Bütün arızalar benzetimdir. Bakım ajanının gerçek başarısı ancak gerçek bir fabrikanın verisiyle ölçülebilir.
-- Ajanlar her zaman kazanmaz. İki arızalı senaryolarda, fabrikaya göre 200'ün 3 ila 10'unda basit kuraldan kötü sonuç verdiler, çünkü ikinci arızayı önceden bilmezler.
+- Ajanlar her zaman kazanmaz. İki arızalı senaryolarda, fabrikaya göre 200'ün 2 ila 11'inde basit kuraldan kötü sonuç verdiler, çünkü ikinci arızayı önceden bilmezler.
 - Deneylerde bütün öneriler otomatik onaylandı.
 - Tamir süresi arıza anında tahmin olarak verilir; uzarsa ajanlar bunu ancak uzadığı söylenince öğrenir. Yarım kalan işin baştan yapıldığı ve işlerin makineler arasında beklemeden taşındığı varsayılır.
 
