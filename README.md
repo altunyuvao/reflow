@@ -110,7 +110,7 @@ The flow is based on the Contract Net Protocol:
 2. **Machine agents** offer a finishing time for each job.
 3. The coordinator tries every offer on a copy of the factory. The **order agent** reports how late it would be. The offer with the lowest delay for the whole factory wins.
 4. Orders that are still late ask to be moved forward. The request is accepted only if it lowers the total delay.
-5. In the **swap round**, orders propose trading places and machines. Up to 4,000 swaps are tried and the best plan is kept. Between plans with similar delay, it prefers the one that leaves orders up to 30 minutes of slack before their deadlines, so the next breakdown does less damage. This round is really a central search: negotiation gives a fast, explainable starting plan, and the search improves it.
+5. In the **swap round**, orders propose trading places and machines. Up to 4,000 swaps are tried and the best plan is kept. This round is really a central search: negotiation gives a fast, explainable starting plan, and the search improves it.
 6. If no order finishes later than before, the plan is applied automatically. Otherwise **the user** is asked.
 
 The **maintenance agent** raises a warning before a risky machine starts its next job. The coordinator compares the expected delay of servicing it now with that of carrying on and risking a failure. For machines with sensors, the risk comes from a model trained on the AI4I data; for the others, it is calculated from the running time since the last service (Weibull). The agent learns from past days whether failures really follow these predictions. If they have nothing to do with wear, it stops proposing maintenance.

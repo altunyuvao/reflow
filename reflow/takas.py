@@ -4,9 +4,6 @@ Her denemede bir sipariş ajanı ya sıradaki yerini ya da bir adımının makin
 değiştirmeyi önerir ve öneri hızlı hesapla denenir (bkz. hizli.py). Başta biraz kötüleştiren
 takaslara da izin verilir ki arama ilk bulduğu yerde takılmasın (benzetimli tavlama).
 Deneme sayısı ve rastgelelik sabittir: aynı durumda hep aynı plan çıkar.
-
-Gecikmesi yakın planlardan, siparişlere teslimden önce pay bırakan seçilir: sonraki
-arıza veya acil sipariş, son dakikaya kalmış siparişleri geciktirir.
 """
 
 import math
@@ -15,12 +12,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from .hizli import HizliHesap
-from .modeller import Fabrika, Is, Siparis
+from .modeller import Fabrika, Is
 from .simulasyon import Durum, Plan, Simulasyon, Sonuc, sira_anahtari
 
 TAKAS_DENEMESI = 4000
-PAY = 30.0  # teslimden önce bırakılmak istenen dakika
-PAY_AGIRLIGI = 0.05  # payın eksik her dakikası, bir dakika gecikmenin yüzde kaçı sayılır
 FARK = 1e-6  # kayan nokta hatalarını gerçek fark saymamak için
 BOZULMA_DENEMESI = 200  # ürün bozan planlar yavaş hesaplanır, bundan sonrakiler elenir
 ILK_SICAKLIK, SON_SICAKLIK = 0.05, 0.002  # başlangıçtaki gecikmenin oranı olarak
@@ -29,7 +24,7 @@ ILK_SICAKLIK, SON_SICAKLIK = 0.05, 0.002  # başlangıçtaki gecikmenin oranı o
 @dataclass(frozen=True)
 class TakasSonucu:
     deneme: int
-    takaslar: tuple[tuple[str, str, float], ...]  # (sipariş, öneri, gecikmedeki azalma)
+    takaslar: tuple[tuple[str, str, float], ...]  # (sipariş, öneri, kazanç)
     plan: Plan | None = None  # daha iyisi bulunamadıysa None
     tahmin: Sonuc | None = None
 
@@ -93,25 +88,20 @@ def takas_et(
     kalan_bozulma = BOZULMA_DENEMESI
     hesap = HizliHesap(fabrika, siradaki, set(makineler))
 
-    def dene(sira: list[str], makineler: dict) -> tuple[float, float, dict[str, float]]:
-        """(puan, ağırlıklı gecikme, sipariş bitişleri)"""
+    def dene(sira: list[str], makineler: dict) -> tuple[float, dict[str, float]]:
+        """(ağırlıklı gecikme, sipariş bitişleri)"""
         nonlocal kalan_bozulma
         bitis = hesap.dene({s: yer for yer, s in enumerate(sira)}, makineler)
         if bitis is None:  # bir ürün beklerken bozuluyor
             if not kalan_bozulma:
-                return math.inf, math.inf, {}
+                return math.inf, {}
             kalan_bozulma -= 1
             sonuc = simule_et(sira, makineler)
-            bitis = {s: sonuc.bitis(siparisler[s]) for s in sira}
-            gecikme = sonuc.agirlikli_gecikme
-        else:
-            gecikme = hesap.puan(bitis)
-        return gecikme + sum(_pay_cezasi(siparisler[s], bitis[s]) for s in sira), gecikme, bitis
+            return sonuc.agirlikli_gecikme, {s: sonuc.bitis(siparisler[s]) for s in sira}
+        return hesap.puan(bitis), bitis
 
-    ilk_gecikme = en_iyi_gecikme = tahmin.agirlikli_gecikme
+    puan = en_iyi_puan = baslangic = tahmin.agirlikli_gecikme
     bitis = {s: tahmin.bitis(siparisler[s]) for s in sira}
-    puan = ilk_gecikme + sum(_pay_cezasi(siparisler[s], b) for s, b in bitis.items())
-    en_iyi_puan = baslangic = puan
     en_iyi_plan = None
     takaslar = []
     adimlar = list(secenekler)
@@ -147,19 +137,20 @@ def takas_et(
         else:
             break
 
-        yeni_puan, gecikme, yeni_bitis = dene(yeni_sira, yeni_makineler)
+        yeni_puan, yeni_bitis = dene(yeni_sira, yeni_makineler)
         kayip = yeni_puan - puan
         oran = ILK_SICAKLIK * (SON_SICAKLIK / ILK_SICAKLIK) ** (deneme / en_cok)
         if kayip > 0 and rastgele.random() >= math.exp(-kayip / (oran * baslangic)):
             continue
         sira, makineler, puan, bitis = yeni_sira, yeni_makineler, yeni_puan, yeni_bitis
-        if puan < en_iyi_puan - FARK and gecikme <= ilk_gecikme + FARK:
-            takaslar.append((kimlik, oneri, en_iyi_gecikme - gecikme))
-            en_iyi_puan, en_iyi_gecikme, en_iyi_plan = puan, gecikme, (sira, makineler)
+        kazanc = en_iyi_puan - puan
+        if kazanc > FARK:
+            takaslar.append((kimlik, oneri, kazanc))
+            en_iyi_puan, en_iyi_plan = puan, (sira, makineler)
 
     if en_iyi_plan is not None:
         en_iyi = simule_et(*en_iyi_plan)
-        if en_iyi.agirlikli_gecikme > ilk_gecikme + FARK:
+        if en_iyi.agirlikli_gecikme >= baslangic - FARK:
             en_iyi_plan = None
     if en_iyi_plan is None:
         return TakasSonucu(deneme, ())
@@ -176,12 +167,8 @@ def takas_et(
     return TakasSonucu(deneme, tuple(takaslar), yeni_plan, en_iyi)
 
 
-def _pay_cezasi(siparis: Siparis, bitis: float) -> float:
-    return PAY_AGIRLIGI * max(0.0, bitis - siparis.teslim + PAY) * siparis.oncelik
-
-
 def _alt_sinir(fabrika: Fabrika, durum: Durum, kalan: set[tuple[str, int]]) -> float:
-    """Hiç sıra beklenmese bile oluşacak puan. Buna ulaşan plan daha iyileştirilemez."""
+    """Hiç sıra beklenmese bile oluşacak gecikme. Buna ulaşan plan daha iyileştirilemez."""
     bitmis = {(k.is_.siparis.id, k.is_.adim_no): k.bitis for k in durum.kayitlar}
     for m in durum.makineler.values():
         if m.aktif:
@@ -199,6 +186,4 @@ def _alt_sinir(fabrika: Fabrika, durum: Durum, kalan: set[tuple[str, int]]) -> f
             hazir = 0.0 if adim.akis else max((bitisler[o] for o in adim.onceki), default=0.0)
             bitisler.append(max(durum.zaman, hazir) + en_kisa)
         toplam += max(0.0, max(bitisler) - s.teslim) * s.oncelik
-        if any((s.id, no) in kalan for no in range(len(s.urun.adimlar))):
-            toplam += _pay_cezasi(s, max(bitisler))
     return toplam

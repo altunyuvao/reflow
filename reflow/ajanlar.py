@@ -333,19 +333,16 @@ class Koordinator:
         return adaylar
 
     def _takas_turu(self, sonra: Durum, plan: Plan, tahmin: Sonuc) -> tuple[Plan, Sonuc] | None:
-        if not self._takas:
+        if not self._takas or tahmin.agirlikli_gecikme <= FARK:
             return None
         anahtar = _anahtar(sonra, plan)
         if anahtar not in self._bellek:
             self._bellek[anahtar] = takas_et(self.fabrika, sonra, plan, tahmin, self._takas)
         bulunan = self._bellek[anahtar]
         for kimlik, oneri, kazanc in bulunan.takaslar:
-            sonuc = (
-                f"Toplam gecikme {kazanc:.0f} azalıyor"
-                if kazanc >= 0.5
-                else "Teslimlere daha çok pay kalıyor"
+            self._yaz(
+                kimlik, "Koordinatör", Tur.TAKAS, f"{oneri}. Toplam gecikme {kazanc:.0f} azalıyor"
             )
-            self._yaz(kimlik, "Koordinatör", Tur.TAKAS, f"{oneri}. {sonuc}")
         self._yaz(
             "Koordinatör", "Sipariş ajanları", Tur.KABUL if bulunan.plan else Tur.RET,
             f"{bulunan.deneme} takas denendi, "
