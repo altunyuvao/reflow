@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="tr" data-yayin>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReFlow: makine bozulunca fabrika nasıl toparlanır?</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2312343b'/><path d='M7 20h9l6-9h4' fill='none' stroke='%23ffc21a' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body class="aciliyor">
+<div class="acilis" role="status"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 22h11l7-12h8" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+  <p>Fabrika açılıyor…</p><small id="acilis-not"></small></div>
+<header class="ust">
+  <div class="marka">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 22h11l7-12h8" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1>ReFlow</h1>
+  </div>
+  <div class="fabrika-sec">
+    <label><span>Fabrika</span> <select id="fabrika"></select></label>
+    <button id="kur" class="dugme" type="button">Kendi fabrikanı kur</button>
+  </div>
+  <div class="kumanda">
+    <output id="saat" aria-label="Fabrikada saat">08:00</output>
+    <button id="oynat" class="dugme ana" type="button">Başlat</button>
+    <div class="hiz" role="group" aria-label="Oynatma hızı">
+      <button type="button" data-hiz="2">Yavaş</button>
+      <button type="button" data-hiz="6" aria-pressed="true">Normal</button>
+      <button type="button" data-hiz="20">Hızlı</button>
+    </div>
+    <button id="bastan" class="dugme" type="button">Baştan al</button>
+  </div>
+</header>
+<div id="gun-seridi" class="gun-seridi" aria-hidden="true"></div>
+
+<main>
+  <section class="saha-kutu" aria-label="Fabrika sahası">
+    <div class="saha-ust">
+      <p id="skor"></p>
+      <ul id="urunler" class="urunler"></ul>
+    </div>
+    <div class="saha-kaydir"><div id="saha" class="saha"></div></div>
+    <ul class="lambalar" aria-label="İşaretlerin anlamı">
+      <li><i class="ornek"></i>Sipariş</li>
+      <li><i class="ornek gec"></i>Geç kalacak</li>
+      <li><i class="ornek acil"></i>Acil</li>
+      <li><i class="ornek mini">7</i>Sırada bekleyen, sipariş numarasıyla</li>
+    </ul>
+  </section>
+
+  <aside class="yan">
+    <section id="panel" class="panel" aria-live="polite"></section>
+    <details class="sohbet">
+      <summary>Ajanların konuşması</summary>
+      <ol id="mesajlar"></ol>
+      <button id="ayrinti" class="baglanti" type="button" hidden></button>
+    </details>
+  </aside>
+
+  <section class="alt">
+    <div class="sekmeler" role="tablist">
+      <button role="tab" id="s-siparis" aria-controls="siparisler" aria-selected="true" type="button">Siparişler</button>
+      <button role="tab" id="s-takvim" aria-controls="takvim" aria-selected="false" type="button">Gün planı</button>
+    </div>
+    <div id="siparisler" role="tabpanel" aria-labelledby="s-siparis" class="siparisler"></div>
+    <div id="takvim" role="tabpanel" aria-labelledby="s-takvim" class="takvim" hidden></div>
+  </section>
+</main>
+
+<section id="kurucu" class="kurucu" hidden>
+  <div class="k-form">
+    <div class="k-bas">
+      <h2>Kendi fabrikanı kur</h2>
+      <p>Pizzacı, matbaa, çamaşırhane: işleri adım adım yapan her yer olur.</p>
+    </div>
+    <div class="k-kart k-satir">
+      <label><span>Fabrikanın adı</span><input id="k-ad" maxlength="40"></label>
+      <label class="dar"><span>Açılış</span><input id="k-acilis" type="time"></label>
+      <label><span>Şundan başla</span><select id="k-baslangic"></select></label>
+    </div>
+    <div class="k-kart"><h3>Makineler</h3>
+      <p class="not">Bir makine birden fazla iş yapabiliyorsa virgülle ayır. Hızlıysa yanına x1.25 gibi yaz.</p>
+      <div id="k-makineler"></div>
+      <button type="button" class="dugme" data-ekle="makine">Makine ekle</button></div>
+    <div class="k-kart"><h3>Ürünler ve adımları</h3>
+      <div id="k-urunler"></div>
+      <button type="button" class="dugme" data-ekle="urun">Ürün ekle</button></div>
+    <div class="k-kart"><h3>Siparişler</h3>
+      <div class="k-satir k-otomatik">
+        <label class="dar"><span>Kaç tane</span><input id="k-adet" type="number" min="1" max="60" value="12"></label>
+        <label><span>Teslim saatleri</span><select id="k-pay"><option value="1.15">Sıkışık</option><option value="1.4" selected>Normal</option><option value="1.9">Rahat</option></select></label>
+        <button type="button" class="dugme" data-ekle="siparisler">Benim için yaz</button>
+      </div>
+      <details><summary id="k-siparis-ozet"></summary><div id="k-siparisler"></div>
+        <button type="button" class="dugme" data-ekle="siparis">Sipariş ekle</button></details></div>
+  </div>
+  <aside class="k-yan">
+    <div class="panel"><div id="k-durum" aria-live="polite"></div>
+      <div class="eylem"><button id="k-dene" class="dugme ana" type="button">Kaydet ve dene</button>
+        <button id="k-vazgec" class="dugme" type="button">Vazgeç</button></div></div>
+    <div class="k-dosya"><button id="k-indir" class="baglanti" type="button">YAML olarak indir</button>
+      <label class="baglanti">YAML yükle<input id="k-yukle" type="file" accept=".yaml,.yml"></label>
+      <button id="k-sil" class="baglanti" type="button" hidden>Bu fabrikayı sil</button>
+      <p class="not">Fabrikan yalnızca bu tarayıcıda saklanır.</p></div>
+  </aside>
+</section>
+
+<dialog id="boz">
+  <form method="dialog">
+    <h2>Makineyi boz</h2>
+    <label class="alan"><span>Hangi makine bozulsun?</span><select name="makine" id="boz-makine"></select></label>
+    <p id="boz-durum"></p>
+    <fieldset>
+      <legend>Tamiri ne kadar sürsün?</legend>
+      <label><input type="radio" name="sure" value="30"><span>30 dk</span></label>
+      <label><input type="radio" name="sure" value="60" checked><span>1 saat</span></label>
+      <label><input type="radio" name="sure" value="120"><span>2 saat</span></label>
+    </fieldset>
+    <menu>
+      <button class="dugme" value="vazgec">Vazgeç</button>
+      <button class="dugme tehlike" value="tamam" id="boz-tamam">Makineyi boz</button>
+    </menu>
+  </form>
+</dialog>
+<dialog id="uzat">
+  <form method="dialog">
+    <h2>Tamir uzasın</h2>
+    <p id="uzat-durum"></p>
+    <fieldset>
+      <legend>Ne kadar daha sürsün?</legend>
+      <label><input type="radio" name="sure" value="30" checked><span>30 dk</span></label>
+      <label><input type="radio" name="sure" value="60"><span>1 saat</span></label>
+      <label><input type="radio" name="sure" value="120"><span>2 saat</span></label>
+    </fieldset>
+    <menu>
+      <button class="dugme" value="vazgec">Vazgeç</button>
+      <button class="dugme tehlike" value="tamam">Tamiri uzat</button>
+    </menu>
+  </form>
+</dialog>
+<dialog id="siparis-gelsin">
+  <form method="dialog">
+    <h2>Acil sipariş gelsin</h2>
+    <label class="alan"><span>Müşteri ne istiyor?</span><select name="urun" id="siparis-urun"></select></label>
+    <fieldset id="siparis-sure"></fieldset>
+    <menu>
+      <button class="dugme" value="vazgec">Vazgeç</button>
+      <button class="dugme ana" value="tamam" id="siparis-tamam">Siparişi al</button>
+    </menu>
+  </form>
+</dialog>
+<p class="dusunuyor" role="status">Ajanlar en iyi planı arıyor…</p>
+<p id="uyari" class="uyari" role="alert" hidden></p>
+<script type="module" src="ekran.js"></script>
+</body>
+</html>
