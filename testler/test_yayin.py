@@ -12,6 +12,7 @@ def test_yayindaki_zip_tek_basina_calisir(tmp_path):
     assert "data-yayin" in (tmp_path / "site" / "index.html").read_text(encoding="utf-8")
     with zipfile.ZipFile(tmp_path / "site" / "reflow.zip") as arsiv:
         arsiv.extractall(tmp_path / "kod")
+        assert {"LICENSE", "simpy/LICENSE.rst"} <= set(arsiv.namelist())
     kod = """
 import json, sys
 for ad in ("numpy", "sklearn", "fastapi", "ortools"):

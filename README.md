@@ -7,6 +7,7 @@
 [![Live demo](https://img.shields.io/badge/live_demo-open-ffc21a)](https://altunyuvao.github.io/reflow/)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10+-0f6b75)
 ![Tests](https://img.shields.io/badge/tests-150-2fb56a)
+[![MIT License](https://img.shields.io/badge/license-MIT-2f6fd0)](LICENSE)
 
 [**Try it in your browser**](https://altunyuvao.github.io/reflow/) · [Results](#results) · [How it works](#how-do-the-agents-decide) · [Run it locally](#running-it-locally)
 
@@ -194,3 +195,11 @@ File names and code identifiers are in Turkish.
 ## Data
 
 [AI4I 2020 Predictive Maintenance Dataset](https://doi.org/10.24432/C5HS5C), UCI Machine Learning Repository, CC BY 4.0. It is a synthetic dataset.
+
+## License
+
+The code is released under the [MIT License](LICENSE). The AI4I 2020 dataset keeps its own CC BY 4.0 license.
+
+## Author
+
+Created by **Özge Altunyuva**, computer engineering student · [@altunyuvao](https://github.com/altunyuvao)
